@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-/** Refreshes the Supabase session cookie on every request and keeps signed-out users out of /admin. */
+/** Refreshes the Supabase session cookie on every request and keeps signed-out users out of /admin and /interviewer. */
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
@@ -20,10 +20,12 @@ export async function proxy(request: NextRequest) {
   );
 
   const { data } = await supabase.auth.getClaims();
-  if (!data?.claims && request.nextUrl.pathname.startsWith("/admin")) {
+  const path = request.nextUrl.pathname;
+  const area = path.startsWith("/admin") ? "placement" : path.startsWith("/interviewer") ? "interviewer" : null;
+  if (!data?.claims && area) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
-    url.search = `?role=placement&next=${encodeURIComponent(request.nextUrl.pathname)}`;
+    url.search = `?role=${area}&next=${encodeURIComponent(path)}`;
     return NextResponse.redirect(url);
   }
   return response;

@@ -5,12 +5,13 @@ import { createServiceClient } from "@/lib/supabase/admin";
 
 export async function GET(req: NextRequest) {
   const url = req.nextUrl;
+  const { user, role } = await getSessionUser();
+  const home = role === "interviewer" ? "/interviewer" : "/admin/settings";
   const back = (q: string) => {
-    const r = NextResponse.redirect(new URL(`/admin/settings?${q}`, url.origin));
+    const r = NextResponse.redirect(new URL(`${home}?${q}`, url.origin));
     r.cookies.delete({ name: "g_oauth_state", path: "/api/google" });
     return r;
   };
-  const { user } = await getSessionUser();
   if (!user) return NextResponse.redirect(new URL("/login", url.origin));
   if (url.searchParams.get("error")) return back("error=google_denied");
   const state = url.searchParams.get("state");
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest) {
   try {
     const t = await exchangeCode(url.searchParams.get("code") ?? "");
     if (!t.refresh_token) return back("error=google_no_refresh");
-    if (!t.scope.includes(GOOGLE_SCOPES[2])) return back("error=google_scope");
+    if (!t.scope.includes(GOOGLE_SCOPES[2]) || !t.scope.includes(GOOGLE_SCOPES[3])) return back("error=google_scope");
     await createServiceClient().from("calendar_connections").upsert({
       user_id: user.id,
       google_email: t.email ?? "unknown",

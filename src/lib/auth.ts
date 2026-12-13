@@ -13,6 +13,14 @@ export async function getSessionUser() {
   return { supabase, user, role: (profile?.role ?? null) as Role | null, name: (profile?.full_name ?? null) as string | null };
 }
 
+/** Gate for the interviewer portal. RPCs check the same thing again in the database. */
+export async function requireInterviewer() {
+  const s = await getSessionUser();
+  if (!s.user) redirect("/?role=interviewer");
+  if (s.role !== "interviewer") redirect("/?role=interviewer&error=not_interviewer");
+  return s as typeof s & { user: NonNullable<typeof s.user> };
+}
+
 /** Gate for every admin page and action. The database enforces the same rule again through RLS. */
 export async function requireAdmin() {
   const s = await getSessionUser();

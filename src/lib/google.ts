@@ -3,7 +3,12 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
 
-export const GOOGLE_SCOPES = ["openid", "email", "https://www.googleapis.com/auth/calendar.events"];
+export const GOOGLE_SCOPES = [
+  "openid",
+  "email",
+  "https://www.googleapis.com/auth/calendar.events",
+  "https://www.googleapis.com/auth/calendar.freebusy",
+];
 
 export const googleConfigured = () =>
   Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.CALENDAR_TOKEN_KEY);
@@ -107,4 +112,32 @@ export async function createMeetEvent(userId: string, ev: { summary: string; des
   const json = await res.json();
   if (!res.ok) throw new Error(json.error?.message ?? "Could not create the calendar event");
   return { eventId: json.id as string, meetUrl: (json.hangoutLink ?? null) as string | null };
+}
+
+/** Busy blocks on the user's primary calendar between two instants. Used to hide clashing slots. */
+export async function freeBusy(userId: string, from: string, to: string) {
+  const at = await accessTokenFor(userId);
+  const res = await fetch("https://www.googleapis.com/calendar/v3/freeBusy", {
+    method: "POST",
+    headers: { authorization: `Bearer ${at}`, "content-type": "application/json" },
+    body: JSON.stringify({ timeMin: from, timeMax: to, items: [{ id: "primary" }] }),
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error?.message ?? "Could not read calendar busy times");
+  return (json.calendars?.primary?.busy ?? []) as { start: string; end: string }[];
+}
+
+/** Drops slots that overlap a busy block. Fails open: if Google is unreachable, slots stay visible. */
+export async function hideBusy<T extends { starts_at: string; ends_at: string }>(userId: string | null, slots: T[]) {
+  if (!userId || !googleConfigured() || slots.length === 0) return slots;
+  try {
+    const busy = await freeBusy(userId, slots[0].starts_at, slots[slots.length - 1].ends_at);
+    const b = busy.map((x) => [Date.parse(x.start), Date.parse(x.end)] as const);
+    return slots.filter((s) => {
+      const a = Date.parse(s.starts_at), z = Date.parse(s.ends_at);
+      return !b.some(([bs, be]) => a < be && z > bs);
+    });
+  } catch {
+    return slots;
+  }
 }

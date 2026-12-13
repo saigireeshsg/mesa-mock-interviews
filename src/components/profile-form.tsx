@@ -27,6 +27,10 @@ type Props = {
   draftKey: string;
   submitLabel: string;
   alreadySubmitted?: boolean;
+  /** Self mode, first time: let them pick a password so the account exists right after submit. */
+  offerPassword?: boolean;
+  /** Portal edit: availability has its own page there. */
+  hideAvailability?: boolean;
 };
 
 const TIMEZONES = ["Asia/Kolkata", "Asia/Dubai", "Asia/Singapore", "Europe/London", "Europe/Berlin", "America/New_York", "America/Los_Angeles"];
@@ -275,7 +279,7 @@ export function ProfileForm(p: Props) {
       </section>
 
       {/* 4. Availability */}
-      <section className="panel pf-sec" data-step={3} hidden={!show(3)}>
+      {!p.hideAvailability && <section className="panel pf-sec" data-step={3} hidden={!show(3)}>
         <header><h2>Availability</h2><p className="hint">Pick the times that usually work. Each mock is confirmed with a calendar invite, so it lands on the calendar.</p></header>
         <div className="scroll-x">
           <table className="week">
@@ -305,7 +309,7 @@ export function ProfileForm(p: Props) {
         </div>
         <label>Booking link <span className="hint">Optional</span><input name="scheduling_link" type="url" pattern="https://.+" title="Starts with https://" defaultValue={d.scheduling_link ?? ""} placeholder="https://calendly.com/you/mock" />
           <span className="hint">If {p.mode === "self" ? "you use" : "they use"} Calendly or a Google booking page, we book through it.</span></label>
-      </section>
+      </section>}
 
       {/* 5. Review */}
       {layout === "steps" && (
@@ -333,6 +337,13 @@ export function ProfileForm(p: Props) {
           {p.mode === "self" && (
             <label className="consent"><input type="checkbox" name="consent" required defaultChecked={p.alreadySubmitted} />
               <span>I agree that Mesa can show my name, photo, role and highlights to its students, and store the feedback I give in mock interviews.</span></label>
+          )}
+          {p.offerPassword && (
+            <div className="pf-pass">
+              <h3>Create your login</h3>
+              <p className="hint">Optional. With a password you can sign in later to set exact hours, block days and see your mocks.</p>
+              <label>Password<input name="password" type="password" minLength={8} autoComplete="new-password" placeholder="At least 8 characters" /></label>
+            </div>
           )}
         </section>
       )}

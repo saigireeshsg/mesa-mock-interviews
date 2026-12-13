@@ -1,17 +1,9 @@
 import { requireAdmin } from "@/lib/auth";
 import { googleConfigured, upcomingEvents } from "@/lib/google";
 import { disconnectCalendar } from "./actions";
+import { CALENDAR_MSG } from "@/lib/calendar-messages";
 
-const MSG: Record<string, string> = {
-  calendar_connected: "Google Calendar connected.",
-  calendar_disconnected: "Google Calendar disconnected and access revoked.",
-  google_not_configured: "Google sign-in is not configured on the server yet (GOOGLE_CLIENT_ID / SECRET).",
-  google_denied: "Google access was not granted.",
-  google_state: "The Google sign-in expired. Try again.",
-  google_no_refresh: "Google did not return offline access. Remove the app from your Google account permissions and connect again.",
-  google_scope: "Calendar permission was not granted. Tick the calendar box on Google's consent screen.",
-  google_exchange: "Could not finish connecting to Google. Try again.",
-};
+const MSG = CALENDAR_MSG;
 
 export default async function Settings({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const { supabase, user, name, role } = await requireAdmin();

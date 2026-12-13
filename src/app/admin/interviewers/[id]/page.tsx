@@ -78,6 +78,7 @@ export default async function InterviewerDetail({ params, searchParams }: {
         </div>
         <div className="acts">
           {iv.linkedin_url && <a className="btn secondary" href={iv.linkedin_url} target="_blank" rel="noreferrer">LinkedIn</a>}
+          {iv.booking_slug && <a className="btn secondary" href={`/book/${iv.booking_slug}`} target="_blank" rel="noreferrer">Booking page</a>}
           {!iv.onboarded_at && <form action={sendOnboardingLink}><input type="hidden" name="id" value={id} /><button className="btn">Get onboarding link</button></form>}
         </div>
       </div>

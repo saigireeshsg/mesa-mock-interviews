@@ -1,0 +1,125 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { MesaMark } from "@/components/brand";
+import { Avatar } from "@/components/avatar";
+import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/admin";
+import { getSessionUser } from "@/lib/auth";
+import { hideBusy } from "@/lib/google";
+import { byDay, fmtDay, fmtTime } from "@/lib/time";
+import { FORMATS } from "@/lib/taxonomy";
+import { bookSlot } from "./actions";
+
+type Page = {
+  id: string; full_name: string; photo_url: string | null; headline: string | null; designation: string | null;
+  organisation: string | null; linkedin_url: string | null; bio: string | null; highlights: string[]; functions: string[];
+  formats: string[]; target_companies: string[]; interview_approach: string | null; session_length_min: number;
+  accepting: boolean; slots: { id: string; starts_at: string; ends_at: string }[];
+};
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const { data } = await (await createClient()).rpc("public_booking_page", { p_slug: slug });
+  return { title: data ? `Book a mock with ${(data as Page).full_name} · Mesa` : "Mesa Mock Interviews" };
+}
+
+export default async function Book({ params, searchParams }: {
+  params: Promise<{ slug: string }>; searchParams: Promise<{ slot?: string; booked?: string; error?: string }>;
+}) {
+  const { slug } = await params;
+  const sp = await searchParams;
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("public_booking_page", { p_slug: slug });
+  if (!data) notFound();
+  const p = data as Page;
+  const { role } = await getSessionUser();
+  const admin = role === "admin";
+
+  // Hide times that clash with the interviewer's Google Calendar, when it is connected.
+  let slots = p.slots;
+  if (slots.length && process.env.SUPABASE_SECRET_KEY) {
+    const { data: iv } = await createServiceClient().from("interviewers").select("user_id").eq("id", p.id).single();
+    slots = await hideBusy(iv?.user_id ?? null, slots);
+  }
+  const picked = slots.find((s) => s.id === sp.slot);
+  const days = byDay(slots, (s) => s.starts_at);
+  const fmt = (k: string) => FORMATS.find(([v]) => v === k)?.[1] ?? k.replace(/_/g, " ");
+
+  let students: { id: string; full_name: string; roll_no: string }[] = [];
+  if (admin && picked) {
+    const { data: st } = await supabase.from("students").select("id, full_name, roll_no").order("full_name").limit(1000);
+    students = st ?? [];
+  }
+
+  return (
+    <div className="ob">
+      <header className="ob-top"><MesaMark size={26} /><span>Mesa School of Business</span><span className="muted ob-sub">· Mock Interviews</span></header>
+      <main className="bk">
+        <aside className="panel bk-who">
+          <Avatar name={p.full_name} src={p.photo_url} size="lg" />
+          <h1>{p.full_name}</h1>
+          <p className="muted" style={{ margin: 0 }}>{[p.designation, p.organisation].filter(Boolean).join(" at ")}</p>
+          {p.headline && <p style={{ margin: "10px 0 0" }}>{p.headline}</p>}
+          <div className="bk-meta"><span className="chip">{p.session_length_min} min</span><span className="chip">Google Meet</span></div>
+          {p.formats.length > 0 && <><h3>Formats</h3><div>{p.formats.map((f) => <span className="chip" key={f}>{fmt(f)}</span>)}</div></>}
+          {p.target_companies.length > 0 && <><h3>Good fit for</h3><div>{p.target_companies.map((c) => <span className="tag fit" key={c}>{c}</span>)}</div></>}
+          {p.highlights.filter(Boolean).length > 0 && <><h3>Highlights</h3><ul className="bk-hl">{p.highlights.filter(Boolean).map((h) => <li key={h}>{h}</li>)}</ul></>}
+          {p.linkedin_url && <a className="btn secondary sm" href={p.linkedin_url} target="_blank" rel="noreferrer" style={{ marginTop: 14 }}>LinkedIn</a>}
+        </aside>
+
+        <section className="panel bk-pick">
+          {sp.booked && (
+            <div className="alert ok">Booked. {sp.booked === "meet" ? "A calendar invite with the Google Meet link has gone to both of you." : "It shows on the interviewer's home page. Add the Meet link once Google Calendar is connected."}</div>
+          )}
+          {sp.error && <div className="alert err">{sp.error}</div>}
+          <h2>Pick a time</h2>
+          <p className="hint" style={{ marginTop: 0 }}>India time. Next 3 weeks.</p>
+          {!p.accepting ? (
+            <div className="empty">{p.full_name.split(" ")[0]} is not taking bookings right now.</div>
+          ) : days.length === 0 ? (
+            <div className="empty">No open times right now. Check back soon.</div>
+          ) : (
+            <div className="slot-days">
+              {days.map(([day, list]) => (
+                <div className="slot-day" key={day}>
+                  <div className="slot-date">{fmtDay(list[0].starts_at)}</div>
+                  <div className="slot-list">
+                    {list.map((s) => (
+                      <Link key={s.id} href={`/book/${slug}?slot=${s.id}`} scroll={false} className={`slot pick${s.id === picked?.id ? " on" : ""}`}>{fmtTime(s.starts_at)}</Link>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {picked && (
+            <div className="bk-confirm">
+              <h3>{fmtDay(picked.starts_at)}, {fmtTime(picked.starts_at)} to {fmtTime(picked.ends_at)}</h3>
+              {admin ? (
+                <form action={bookSlot} className="form-grid">
+                  <input type="hidden" name="slug" value={slug} />
+                  <input type="hidden" name="slot" value={picked.id} />
+                  <label>Student
+                    <select name="student" required defaultValue="">
+                      <option value="" disabled>Choose a student</option>
+                      {students.map((s) => <option key={s.id} value={s.id}>{s.full_name} · {s.roll_no}</option>)}
+                    </select>
+                  </label>
+                  <label>Format
+                    <select name="format" required defaultValue={p.formats[0] ?? ""}>
+                      {p.formats.map((f) => <option key={f} value={f}>{fmt(f)}</option>)}
+                    </select>
+                  </label>
+                  <div className="row" style={{ gridColumn: "1 / -1", justifyContent: "flex-end" }}><button className="btn">Book this time</button></div>
+                </form>
+              ) : (
+                <p className="muted" style={{ margin: 0 }}>Student booking opens with student sign-in. Until then, share this time with the placement team and they will book it for you.</p>
+              )}
+            </div>
+          )}
+        </section>
+      </main>
+    </div>
+  );
+}

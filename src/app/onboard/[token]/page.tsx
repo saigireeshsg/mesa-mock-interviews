@@ -14,7 +14,7 @@ type P = {
   target_roles: string[]; highlights: string[]; interview_approach: string | null; languages: string[];
   modes: string[]; max_sessions_per_month: number; scheduling_link: string | null; weekly_availability: string[];
   session_length_min: number; min_notice_hours: number; away_from: string | null; away_until: string | null;
-  submitted_at: string | null;
+  submitted_at: string | null; has_login: boolean;
 };
 
 
@@ -55,6 +55,7 @@ export default async function Onboard({ params, searchParams }: {
           <div style={{ display: "flex", justifyContent: "center", marginBottom: 14 }}><Avatar name={p.full_name} src={p.photo_url} size="lg" /></div>
           <h1>Thanks, {p.full_name.split(" ")[0]}. Your profile is in.</h1>
           <p className="muted">The placement team will review it and reach out before your first mock. You can reopen this link to make changes until it expires.</p>
+          {p.has_login && <p style={{ marginTop: 16 }}><a className="btn" href="/?role=interviewer">Sign in to your portal</a></p>}
           <ClearDraft keys={[`onboard-${token}`]} />
         </div>
       </Shell>
@@ -73,7 +74,7 @@ export default async function Onboard({ params, searchParams }: {
       {sp.error && <div className="alert err">{sp.error}</div>}
 
       <ProfileForm mode="self" action={submitOnboarding} hidden={{ token }} data={p} draftKey={`onboard-${token}`}
-        submitLabel={p.submitted_at ? "Save changes" : "Submit profile"} alreadySubmitted={!!p.submitted_at} />
+        submitLabel={p.submitted_at ? "Save changes" : "Submit profile"} alreadySubmitted={!!p.submitted_at} offerPassword={!p.has_login} />
     </Shell>
   );
 }
