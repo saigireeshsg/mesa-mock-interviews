@@ -6,6 +6,8 @@ type Iv = {
   organisation?: string | null; designation?: string | null; years_experience?: number | null; city?: string | null;
   kind?: string; is_internal?: boolean; functions?: string[]; formats?: string[]; levels?: string[];
   sectors?: string[]; languages?: string[]; modes?: string[]; max_sessions_per_month?: number; source?: string | null;
+  headline?: string | null; bio?: string | null; highlights?: string[]; past_companies?: string[]; target_companies?: string[];
+  target_roles?: string[]; interview_approach?: string | null; scheduling_link?: string | null;
 };
 
 export function InterviewerForm({ iv = {}, programs, selectedPrograms = [] }: {
@@ -60,6 +62,23 @@ export function InterviewerForm({ iv = {}, programs, selectedPrograms = [] }: {
         <label>Sectors (comma separated)<input name="sectors" defaultValue={(iv.sectors ?? []).join(", ")} placeholder="Fintech, SaaS, D2C" /></label>
         <label>Languages (comma separated)<input name="languages" defaultValue={(iv.languages ?? []).join(", ")} placeholder="English, Hindi" /></label>
       </div>
+      <fieldset><legend>Profile shown to students</legend>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <label>Photo<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" /><span className="hint">Replaces the current photo. Under 2 MB.</span></label>
+          <label>Headline<input name="headline" maxLength={120} defaultValue={iv.headline ?? ""} /></label>
+          <label>Bio<textarea name="bio" rows={3} maxLength={1200} defaultValue={iv.bio ?? ""} /></label>
+          {[...(iv.highlights ?? []), "", "", ""].slice(0, 3).map((h, i) => (
+            <label key={i}>Highlight {i + 1}<input name="highlights" maxLength={140} defaultValue={h} /></label>
+          ))}
+          <div className="g2">
+            <label>Previous companies<input name="past_companies" defaultValue={(iv.past_companies ?? []).join(", ")} /></label>
+            <label>Companies they can mock for<input name="target_companies" defaultValue={(iv.target_companies ?? []).join(", ")} /></label>
+            <label>Roles they can mock for<input name="target_roles" defaultValue={(iv.target_roles ?? []).join(", ")} /></label>
+            <label>Booking link<input name="scheduling_link" type="url" defaultValue={iv.scheduling_link ?? ""} /></label>
+          </div>
+          <label>What students should expect<textarea name="interview_approach" rows={3} maxLength={1200} defaultValue={iv.interview_approach ?? ""} /></label>
+        </div>
+      </fieldset>
       <div><button className="btn" type="submit">{iv.id ? "Save changes" : "Add interviewer"}</button></div>
     </form>
   );
