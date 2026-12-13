@@ -47,7 +47,7 @@ export default async function Overview() {
                 <td>{label(FORMATS, s.format)}</td>
               </tr>
             ))}
-            {!upcoming.data?.length && <tr><td colSpan={4} className="empty">No mocks scheduled yet. Booking arrives with the Sessions screen.</td></tr>}
+            {!upcoming.data?.length && <tr><td colSpan={4} className="empty">No mocks booked yet. Open an interviewer and use their booking page to book one.</td></tr>}
           </tbody>
         </table>
       </div>

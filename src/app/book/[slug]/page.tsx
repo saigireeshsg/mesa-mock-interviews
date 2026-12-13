@@ -6,7 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { getSessionUser } from "@/lib/auth";
 import { hideBusy } from "@/lib/google";
-import { byDay, fmtDay, fmtTime } from "@/lib/time";
+import { dayKey, fmtDay, fmtTime, todayIST } from "@/lib/time";
+import { SlotPicker } from "./picker";
 import { FORMATS } from "@/lib/taxonomy";
 import { bookSlot } from "./actions";
 import { OrgList, OrgLogo, type Orgs } from "@/components/org-logo";
@@ -44,7 +45,6 @@ export default async function Book({ params, searchParams }: {
     slots = await hideBusy(iv?.user_id ?? null, slots);
   }
   const picked = slots.find((s) => s.id === sp.slot);
-  const days = byDay(slots, (s) => s.starts_at);
   const fmt = (k: string) => FORMATS.find(([v]) => v === k)?.[1] ?? k.replace(/_/g, " ");
 
   let students: { id: string; full_name: string; roll_no: string }[] = [];
@@ -79,32 +79,15 @@ export default async function Book({ params, searchParams }: {
             <div className="alert ok">Booked. {sp.booked === "meet" ? "A calendar invite with the Google Meet link has gone to both of you." : "It shows on the interviewer's home page. Add the Meet link once Google Calendar is connected."}</div>
           )}
           {sp.error && <div className="alert err">{sp.error}</div>}
-          <h2>Pick a time</h2>
-          <p className="hint" style={{ marginTop: 0 }}>India time. Next 3 weeks.</p>
-          {!p.accepting ? (
-            <div className="empty">{p.full_name.split(" ")[0]} is not taking bookings right now.</div>
-          ) : days.length === 0 ? (
-            <div className="empty">No open times right now. Check back soon.</div>
-          ) : (
-            <div className="slot-days">
-              {days.map(([day, list]) => (
-                <div className="slot-day" key={day}>
-                  <div className="slot-date">{fmtDay(list[0].starts_at)}</div>
-                  <div className="slot-list">
-                    {list.map((s) => (
-                      <Link key={s.id} href={`/book/${slug}?slot=${s.id}`} scroll={false} className={`slot pick${s.id === picked?.id ? " on" : ""}`}>{fmtTime(s.starts_at)}</Link>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {picked && (
-            <div className="bk-confirm">
-              <h3>{fmtDay(picked.starts_at)}, {fmtTime(picked.starts_at)} to {fmtTime(picked.ends_at)}</h3>
+          {picked ? (
+            <div className="bk-confirm2">
+              <Link className="back" href={`/book/${slug}`} scroll={false}>← Pick another time</Link>
+              <div className="bk-sum" style={{ marginTop: 14 }}>
+                <b>{fmtDay(picked.starts_at)}, {fmtTime(picked.starts_at)} to {fmtTime(picked.ends_at)}</b>
+                <span className="muted">{p.session_length_min} min mock with {p.full_name} on Google Meet · India time</span>
+              </div>
               {admin ? (
-                <form action={bookSlot} className="form-grid">
+                <form action={bookSlot} className="bk-form">
                   <input type="hidden" name="slug" value={slug} />
                   <input type="hidden" name="slot" value={picked.id} />
                   <label>Student
@@ -118,12 +101,23 @@ export default async function Book({ params, searchParams }: {
                       {p.formats.map((f) => <option key={f} value={f}>{fmt(f)}</option>)}
                     </select>
                   </label>
-                  <div className="row" style={{ gridColumn: "1 / -1", justifyContent: "flex-end" }}><button className="btn">Book this time</button></div>
+                  <button className="btn" style={{ justifyContent: "center", height: 48 }}>Confirm booking</button>
                 </form>
               ) : (
-                <p className="muted" style={{ margin: 0 }}>Student booking opens with student sign-in. Until then, share this time with the placement team and they will book it for you.</p>
+                <p className="muted" style={{ margin: 0 }}>Student booking opens with student sign-in. Until then, send this time to the placement team and they will book it for you.</p>
               )}
             </div>
+          ) : (
+            <>
+              <h2 style={{ marginBottom: 18 }}>Select a date and time</h2>
+              {!p.accepting ? (
+                <div className="empty">{p.full_name.split(" ")[0]} is not taking bookings right now.</div>
+              ) : slots.length === 0 ? (
+                <div className="empty">No open times right now. Check back soon.</div>
+              ) : (
+                <SlotPicker slug={slug} today={todayIST()} slots={slots.map((s) => ({ id: s.id, day: dayKey(s.starts_at), time: fmtTime(s.starts_at) }))} />
+              )}
+            </>
           )}
         </section>
       </main>

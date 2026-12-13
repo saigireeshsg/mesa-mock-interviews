@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { requireInterviewer } from "@/lib/auth";
 import { saveAvailability } from "../actions";
 import { HoursEditor } from "./hours-editor";
-import { WeekCalendar, type CalDay, type CalSlot } from "./week";
+import { MonthAvailability, type MSlot } from "./month";
+import { fmtTime, dayKey } from "@/lib/time";
 
 export const metadata = { title: "Availability · Mesa Mock Interviews" };
 
@@ -12,45 +12,32 @@ const IST = 330 * 60e3;
 const ist = (d: Date | string) => new Date(new Date(d).getTime() + IST);
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
-type Row = { id: string; starts_at: string; ends_at: string; status: CalSlot["status"]; student: string | null; format: string | null; meeting_url: string | null };
+type Row = { id: string; starts_at: string; ends_at: string; status: MSlot["status"]; student: string | null; format: string | null; meeting_url: string | null };
 
-export default async function Availability({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; w?: string }> }) {
+export default async function Availability({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; hours?: string }> }) {
   const sp = await searchParams;
-  const w = Math.max(-4, Math.min(8, Number(sp.w ?? 0) || 0));
   const { supabase, user } = await requireInterviewer();
-
   const now = ist(new Date());
-  const monday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - ((now.getUTCDay() + 6) % 7) + w * 7));
   const todayKey = ymd(now);
+  // From the 1st of this month, two 31-day windows: covers this month and the next 4+ weeks of generated times.
+  const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const from2 = new Date(from.getTime() + 31 * 86400e3);
 
-  const [{ data: me }, { data: week }] = await Promise.all([
+  const [{ data: me }, { data: a }, { data: b }] = await Promise.all([
     supabase.from("interviewers")
       .select("weekly_hours, weekly_availability, session_length_min, min_notice_hours, max_sessions_per_month, away_from, away_until")
       .eq("user_id", user.id).single(),
-    supabase.rpc("interviewer_week", { p_from: ymd(monday), p_days: 7 }),
+    supabase.rpc("interviewer_week", { p_from: ymd(from), p_days: 31 }),
+    supabase.rpc("interviewer_week", { p_from: ymd(from2), p_days: 31 }),
   ]);
-  const wk = (week ?? { slots: [], blocked_days: [] }) as { slots: Row[]; blocked_days: string[] };
-
-  const days: CalDay[] = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(monday.getTime() + i * 86400e3);
-    const key = ymd(d);
-    return {
-      date: key, today: key === todayKey, past: key < todayKey, blocked: wk.blocked_days.includes(key),
-      label: d.toLocaleDateString("en-IN", { weekday: "short", timeZone: "UTC" }), num: String(d.getUTCDate()),
-    };
-  });
+  type Wk = { slots: Row[]; blocked_days: string[] };
+  const wa = (a ?? { slots: [], blocked_days: [] }) as Wk, wb = (b ?? { slots: [], blocked_days: [] }) as Wk;
   const nowMs = Date.now();
-  const slots: CalSlot[] = wk.slots.map((s) => {
-    const a = ist(s.starts_at), b = ist(s.ends_at);
-    return {
-      id: s.id, status: s.status, student: s.student, format: s.format, meeting_url: s.meeting_url,
-      day: Math.floor((Date.UTC(a.getUTCFullYear(), a.getUTCMonth(), a.getUTCDate()) - monday.getTime()) / 86400e3),
-      start: a.getUTCHours() * 60 + a.getUTCMinutes(), end: b.getUTCHours() * 60 + b.getUTCMinutes() || 1440,
-      past: new Date(s.starts_at).getTime() <= nowMs,
-    };
-  });
-  const count = (st: CalSlot["status"]) => slots.filter((s) => s.status === st && !s.past).length;
-  const range = `${days[0].num} ${new Date(monday).toLocaleDateString("en-IN", { month: "short", timeZone: "UTC" })} – ${days[6].num} ${new Date(monday.getTime() + 6 * 86400e3).toLocaleDateString("en-IN", { month: "short", timeZone: "UTC" })}`;
+  const slots: MSlot[] = [...wa.slots, ...wb.slots].map((s) => ({
+    id: s.id, day: dayKey(s.starts_at), time: fmtTime(s.starts_at), end: fmtTime(s.ends_at), status: s.status,
+    student: s.student, format: s.format, meeting_url: s.meeting_url, past: new Date(s.starts_at).getTime() <= nowMs,
+  }));
+  const blocked = [...wa.blocked_days, ...wb.blocked_days];
 
   let initial = (me?.weekly_hours ?? {}) as Record<string, [string, string][]>;
   if (Object.keys(initial).length === 0) {
@@ -65,29 +52,18 @@ export default async function Availability({ searchParams }: { searchParams: Pro
   return (
     <>
       <div className="head">
-        <div><div className="crumb">Availability</div><h1>Your week</h1></div>
-        <div className="row">
-          <Link className="btn ghost sm" href="/interviewer/availability">Today</Link>
-          <Link className="btn secondary sm icon" href={`/interviewer/availability?w=${w - 1}`} aria-label="Previous week">‹</Link>
-          <span className="cal-range">{range}</span>
-          <Link className="btn secondary sm icon" href={`/interviewer/availability?w=${w + 1}`} aria-label="Next week">›</Link>
-        </div>
+        <div><div className="crumb">Availability</div><h1>When can students book you?</h1></div>
+        <a className="btn secondary sm" href="?hours=1#hours">Edit weekly hours</a>
       </div>
       {sp.ok && <div className="alert ok">{sp.ok}</div>}
       {sp.error && <div className="alert err">{sp.error}</div>}
-
-      <div className="cal-legend">
-        <span><i className="lgd open" />{count("open")} open</span>
-        <span><i className="lgd booked" />{count("booked")} booked</span>
-        <span><i className="lgd withdrawn" />{count("withdrawn")} struck off</span>
-        <span className="hint">Tap an open time to strike it off. Tap again to bring it back.</span>
-      </div>
+      <p className="muted" style={{ marginTop: -6 }}>Pick a date to see its times. Switch a time off if it doesn&apos;t work, or take the whole day off.</p>
 
       <section className="panel" style={{ padding: 0, overflow: "hidden" }}>
-        <WeekCalendar days={days} slots={slots} />
+        <MonthAvailability slots={slots} blocked={blocked} today={todayKey} />
       </section>
 
-      <details className="panel settings-fold">
+      <details className="panel settings-fold" id="hours" open={!!sp.hours}>
         <summary><span><b>Usual weekly hours</b><span className="hint"> · new open times are made from these, 4 weeks ahead</span></span><span className="btn secondary sm">Edit</span></summary>
         <form action={saveAvailability} style={{ marginTop: 16 }}>
           <HoursEditor initial={initial} />
