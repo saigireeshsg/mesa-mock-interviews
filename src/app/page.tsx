@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { MesaMark, Wordmark } from "@/components/brand";
+import { MesaMark } from "@/components/brand";
 import { Icon } from "@/components/icons";
 import { getSessionUser } from "@/lib/auth";
 import { signIn } from "./login/actions";
@@ -26,18 +26,17 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
   return (
     <div className="split">
       <section className="brand-pane">
-        <Wordmark />
-        <MesaMark size={520} className="big-m" />
+        <div className="brand-top"><MesaMark size={30} /><span>Mesa School of Business</span></div>
         <div className="copy">
-          <div className="eyebrow">Mesa School of Business · Placement office</div>
-          <h1>Every mock interview, <i>on the record.</i></h1>
-          <p>The internal workspace where the placement unit onboards interviewers and tracks every mock they run, cohort by cohort.</p>
+          <h1>Mock Interviews</h1>
+          <p>Practice interviews for Mesa students, with feedback after every round.</p>
+          <ul>
+            <li>Schedule mock interviews</li>
+            <li>Interviewers share written feedback</li>
+            <li>Track every student&apos;s progress</li>
+          </ul>
         </div>
-        <div className="facts">
-          <div><b>100+</b><span>mocks with startup leaders</span></div>
-          <div><b>3</b><span>programs: PGP, UG, Ascend</span></div>
-          <div><b>1</b><span>roster instead of sheets</span></div>
-        </div>
+        <div className="foot">© {new Date().getFullYear()} Mesa School of Business</div>
       </section>
 
       <section className="role-pane">
@@ -55,7 +54,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
                 <label>Password<input name="password" type="password" required autoComplete="current-password" minLength={6} /></label>
                 <button className="btn" type="submit" style={{ justifyContent: "center" }}>Sign in</button>
               </form>
-              <p className="muted" style={{ fontSize: 13, marginTop: 18 }}>Accounts are created by the Mesa admin team. Forgot your password? Ask an admin to reset it.</p>
+              <p className="muted" style={{ fontSize: 13, marginTop: 18 }}>Forgot your password? Ask an admin to reset it.</p>
             </>
           ) : (
             <>
