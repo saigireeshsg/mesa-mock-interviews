@@ -26,16 +26,39 @@ export default async function InterviewerHome({ searchParams }: { searchParams: 
   const first = me?.full_name?.split(" ")[0] ?? "there";
   const link = `${env.siteUrl()}/book/${me?.booking_slug}`;
   const noHours = me && Object.keys(me.weekly_hours ?? {}).length === 0 && (me.weekly_availability ?? []).length === 0;
+  const showSetup = !conn || noHours;
   const month = new Intl.DateTimeFormat("en-IN", { month: "long", timeZone: "Asia/Kolkata" }).format(new Date());
 
   return (
     <>
       <div className="head"><div><div className="crumb">Home</div><h1>Hi {first}</h1></div></div>
-      {sp.welcome && <div className="alert ok">Your account is ready. Set your hours next so students can book you.</div>}
+      {sp.welcome && <div className="alert ok">You&apos;re in. {conn ? "Your calendar is synced." : "One more step below and students can book you."}</div>}
       {sp.ok && <div className="alert ok">{CALENDAR_MSG[sp.ok] ?? sp.ok}</div>}
       {sp.error && <div className="alert err">{CALENDAR_MSG[sp.error] ?? sp.error}</div>}
       {me?.status !== "active" && (
         <div className="alert warn">Your profile is with the placement team for review. Students can book you once it is approved. You can set your hours now.</div>
+      )}
+
+      {showSetup && (
+        <section className="setup">
+          <div className="setup-h"><h2>Get bookable in 2 minutes</h2><span className="muted">{[true, !!conn, !noHours].filter(Boolean).length} of 3 done</span></div>
+          <ol className="setup-steps">
+            <li className="done"><span className="tick">✓</span><div><b>Profile ready</b><span className="muted">This is what students see.</span></div><Link className="btn ghost sm" href="/interviewer/profile">View</Link></li>
+            <li className={conn ? "done" : ""}><span className="tick">{conn ? "✓" : "2"}</span><div><b>Sync Google Calendar</b><span className="muted">Busy times stay hidden. Mocks land on your calendar with a Meet link.</span></div>
+              {conn ? <span className="hint">Synced</span> : googleConfigured() ? <a className="btn sm" href="/api/google/connect">Connect</a> : <span className="hint">Coming soon</span>}</li>
+            <li className={noHours ? "" : "done"}><span className="tick">{noHours ? "3" : "✓"}</span><div><b>Pick the times you&apos;re free</b><span className="muted">Tap a week calendar. Strike off anything that doesn&apos;t work.</span></div>
+              <Link className={`btn sm${noHours ? "" : " ghost"}`} href="/interviewer/availability">{noHours ? "Set times" : "Change"}</Link></li>
+          </ol>
+        </section>
+      )}
+
+      {d.upcoming[0] && (
+        <section className="next-up">
+          <div><div className="crumb">Next mock</div>
+            <div className="nu-when">{fmtDay(d.upcoming[0].scheduled_at)}, {fmtTime(d.upcoming[0].scheduled_at)}</div>
+            <div className="muted">{d.upcoming[0].student} · {d.upcoming[0].format.replace(/_/g, " ")} · {d.upcoming[0].duration_min} min</div></div>
+          {d.upcoming[0].meeting_url ? <a className="btn" href={d.upcoming[0].meeting_url} target="_blank" rel="noreferrer">Join Meet</a> : <span className="hint">Meet link pending</span>}
+        </section>
       )}
 
       <div className="kpis">
@@ -45,7 +68,7 @@ export default async function InterviewerHome({ searchParams }: { searchParams: 
         <div className="kpi"><div className="v">{d.open_slots}</div><div className="l">Open times, next 4 weeks</div></div>
       </div>
 
-      <div className="grid-2">
+      <div className={showSetup ? "" : "grid-2"}>
         <section className="panel">
           <h2>Your booking link</h2>
           <p className="muted" style={{ marginTop: 0 }}>Share it with the placement team or students. It shows your profile and the times you have open.</p>
@@ -56,6 +79,7 @@ export default async function InterviewerHome({ searchParams }: { searchParams: 
           </div>
         </section>
 
+        {!showSetup && (
         <section className="panel">
           <h2>Google Calendar</h2>
           {conn ? (
@@ -73,6 +97,7 @@ export default async function InterviewerHome({ searchParams }: { searchParams: 
             </>
           )}
         </section>
+        )}
       </div>
 
       <section className="panel">

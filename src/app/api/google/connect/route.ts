@@ -10,6 +10,8 @@ export async function GET(req: Request) {
   if (!googleConfigured()) return NextResponse.redirect(new URL(`${role === "interviewer" ? "/interviewer" : "/admin/settings"}?error=google_not_configured`, origin));
   const state = randomBytes(24).toString("base64url");
   const res = NextResponse.redirect(authUrl(state));
-  res.cookies.set("g_oauth_state", state, { httpOnly: true, secure: true, sameSite: "lax", path: "/api/google", maxAge: 600 });
+  const opts = { httpOnly: true, secure: true, sameSite: "lax" as const, path: "/api/google", maxAge: 600 };
+  res.cookies.set("g_oauth_state", state, opts);
+  res.cookies.set("g_oauth_mode", "connect", opts);
   return res;
 }

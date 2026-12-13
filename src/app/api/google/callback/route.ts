@@ -2,34 +2,75 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { encrypt, exchangeCode, GOOGLE_SCOPES } from "@/lib/google";
 import { createServiceClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+
+const hasCalendar = (scope: string) => scope.includes(GOOGLE_SCOPES[2]) && scope.includes(GOOGLE_SCOPES[3]);
 
 export async function GET(req: NextRequest) {
   const url = req.nextUrl;
-  const { user, role } = await getSessionUser();
-  const home = role === "interviewer" ? "/interviewer" : "/admin/settings";
-  const back = (q: string) => {
-    const r = NextResponse.redirect(new URL(`${home}?${q}`, url.origin));
+  const login = req.cookies.get("g_oauth_mode")?.value === "login";
+  const go = (path: string) => {
+    const r = NextResponse.redirect(new URL(path, url.origin));
     r.cookies.delete({ name: "g_oauth_state", path: "/api/google" });
+    r.cookies.delete({ name: "g_oauth_mode", path: "/api/google" });
     return r;
   };
-  if (!user) return NextResponse.redirect(new URL("/login", url.origin));
-  if (url.searchParams.get("error")) return back("error=google_denied");
   const state = url.searchParams.get("state");
-  if (!state || state !== req.cookies.get("g_oauth_state")?.value) return back("error=google_state");
+  const stateOk = Boolean(state) && state === req.cookies.get("g_oauth_state")?.value;
 
+  // ---- sign in with Google ----
+  if (login) {
+    const fail = (e: string) => go(`/?role=interviewer&error=${e}`);
+    if (url.searchParams.get("error")) return fail("google_denied");
+    if (!stateOk) return fail("google_state");
+    try {
+      const t = await exchangeCode(url.searchParams.get("code") ?? "");
+      const email = t.email?.toLowerCase();
+      if (!email || !t.emailVerified) return fail("google_unverified");
+      const svc = createServiceClient();
+      // Only people the placement team already added can get in this way.
+      const [{ data: iv }, { data: staff }] = await Promise.all([
+        svc.from("interviewers").select("id, user_id").eq("email", email).maybeSingle(),
+        svc.from("profiles").select("id, role").eq("email", email).maybeSingle(),
+      ]);
+      if (!iv && staff?.role !== "admin") return fail("google_unknown");
+      if (iv && !iv.user_id && !staff) {
+        const { error } = await svc.auth.admin.createUser({ email, email_confirm: true });
+        if (error && !/already/i.test(error.message)) return fail("google_exchange");
+      }
+      const { data: link, error: lErr } = await svc.auth.admin.generateLink({ type: "magiclink", email });
+      if (lErr || !link.properties?.hashed_token) return fail("google_exchange");
+      const supabase = await createClient();
+      const { data: s, error: vErr } = await supabase.auth.verifyOtp({ type: "magiclink", token_hash: link.properties.hashed_token });
+      if (vErr || !s.user) return fail("google_exchange");
+      if (t.refresh_token && hasCalendar(t.scope)) {
+        await svc.from("calendar_connections").upsert({
+          user_id: s.user.id, google_email: email, refresh_token_encrypted: encrypt(t.refresh_token),
+          scopes: t.scope, connected_at: new Date().toISOString(),
+        });
+      }
+      return go(staff?.role === "admin" ? "/admin" : "/interviewer");
+    } catch {
+      return fail("google_exchange");
+    }
+  }
+
+  // ---- connect calendar for someone already signed in ----
+  const { user, role } = await getSessionUser();
+  if (!user) return go("/");
+  const home = role === "interviewer" ? "/interviewer" : "/admin/settings";
+  if (url.searchParams.get("error")) return go(`${home}?error=google_denied`);
+  if (!stateOk) return go(`${home}?error=google_state`);
   try {
     const t = await exchangeCode(url.searchParams.get("code") ?? "");
-    if (!t.refresh_token) return back("error=google_no_refresh");
-    if (!t.scope.includes(GOOGLE_SCOPES[2]) || !t.scope.includes(GOOGLE_SCOPES[3])) return back("error=google_scope");
+    if (!t.refresh_token) return go(`${home}?error=google_no_refresh`);
+    if (!hasCalendar(t.scope)) return go(`${home}?error=google_scope`);
     await createServiceClient().from("calendar_connections").upsert({
-      user_id: user.id,
-      google_email: t.email ?? "unknown",
-      refresh_token_encrypted: encrypt(t.refresh_token),
-      scopes: t.scope,
-      connected_at: new Date().toISOString(),
+      user_id: user.id, google_email: t.email ?? "unknown", refresh_token_encrypted: encrypt(t.refresh_token),
+      scopes: t.scope, connected_at: new Date().toISOString(),
     });
-    return back("ok=calendar_connected");
+    return go(`${home}?ok=calendar_connected`);
   } catch {
-    return back("error=google_exchange");
+    return go(`${home}?error=google_exchange`);
   }
 }

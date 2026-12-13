@@ -62,8 +62,8 @@ async function token(body: Record<string, string>) {
 export async function exchangeCode(code: string) {
   const t = await token({ code, grant_type: "authorization_code", redirect_uri: redirectUri() });
   // id_token comes straight from Google's token endpoint over TLS, so reading its payload is safe here.
-  const email = t.id_token ? JSON.parse(Buffer.from(t.id_token.split(".")[1], "base64url").toString()).email : null;
-  return { ...t, email: email as string | null };
+  const claims = t.id_token ? JSON.parse(Buffer.from(t.id_token.split(".")[1], "base64url").toString()) : {};
+  return { ...t, email: (claims.email ?? null) as string | null, emailVerified: claims.email_verified === true };
 }
 
 async function accessTokenFor(userId: string) {

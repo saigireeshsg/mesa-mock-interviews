@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PasswordPair } from "@/components/password-pair";
 import { FORMATS, FUNCTIONS, KINDS, LEVELS } from "@/lib/taxonomy";
 import { DAYS, PARTS } from "@/lib/availability";
 
@@ -342,8 +343,8 @@ export function ProfileForm(p: Props) {
           {p.offerPassword && (
             <div className="pf-pass">
               <h3>Create your login</h3>
-              <p className="hint">Optional. With a password you can sign in later to set exact hours, block days and see your mocks.</p>
-              <label>Password<input name="password" type="password" minLength={8} autoComplete="new-password" placeholder="At least 8 characters" /></label>
+              <p className="hint">Set a password to sign in later, see your mocks and change your hours. You can also skip this and use Continue with Google.</p>
+              <PasswordPair required={false} />
             </div>
           )}
         </section>

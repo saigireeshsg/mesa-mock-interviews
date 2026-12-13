@@ -2,7 +2,9 @@ import { MesaMark } from "@/components/brand";
 import { Avatar } from "@/components/avatar";
 import { createClient } from "@/lib/supabase/server";
 import { ClearDraft, ProfileForm } from "@/components/profile-form";
-import { submitOnboarding } from "./actions";
+import { activate, submitOnboarding } from "./actions";
+import { GoogleIcon, OrLine } from "@/components/google-button";
+import { PasswordPair } from "@/components/password-pair";
 
 export const metadata = { title: "Interviewer profile · Mesa Mock Interviews" };
 
@@ -29,7 +31,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 
 export default async function Onboard({ params, searchParams }: {
-  params: Promise<{ token: string }>; searchParams: Promise<{ error?: string; done?: string }>;
+  params: Promise<{ token: string }>; searchParams: Promise<{ error?: string; done?: string; edit?: string }>;
 }) {
   const { token } = await params;
   const sp = await searchParams;
@@ -57,6 +59,51 @@ export default async function Onboard({ params, searchParams }: {
           <p className="muted">The placement team will review it and reach out before your first mock. You can reopen this link to make changes until it expires.</p>
           {p.has_login && <p style={{ marginTop: 16 }}><a className="btn" href="/?role=interviewer">Sign in to your portal</a></p>}
           <ClearDraft keys={[`onboard-${token}`]} />
+        </div>
+      </Shell>
+    );
+  }
+
+  // The placement team usually fills the profile. Then the person only confirms it and picks how to sign in.
+  const ready = Boolean(p.phone && p.organisation && p.designation && p.linkedin_url);
+  if (ready && !sp.edit) {
+    const first = p.full_name.split(" ")[0];
+    return (
+      <Shell>
+        <div className="act">
+          <h1>Welcome, {first}</h1>
+          <p className="muted" style={{ margin: 0 }}>The placement team set up your profile. Check it, then {p.has_login ? "continue" : "pick how you'll sign in"}. That&apos;s it.</p>
+          {sp.error && <div className="alert err" style={{ marginTop: 16, marginBottom: 0 }}>{sp.error}</div>}
+
+          <div className="act-card">
+            <Avatar name={p.full_name} src={p.photo_url} size="lg" />
+            <div style={{ minWidth: 0 }}>
+              <div className="act-name">{p.full_name}</div>
+              <div className="muted">{p.designation} at {p.organisation}{p.years_experience ? ` · ${p.years_experience} yrs` : ""}</div>
+              {p.headline && <p className="act-head">{p.headline}</p>}
+              {p.highlights.length > 0 && <div className="act-tags">{p.highlights.slice(0, 4).map((h) => <span key={h} className="chip">{h}</span>)}</div>}
+            </div>
+            <a className="btn secondary sm act-edit" href={`/onboard/${token}?edit=1`}>Edit</a>
+          </div>
+
+          <form action={activate} className="act-form">
+            <input type="hidden" name="token" value={token} />
+            <label className="consent"><input type="checkbox" name="consent" required defaultChecked={!!p.submitted_at} />
+              <span>Mesa can show my name, photo, role and highlights to its students, and keep the feedback I give.</span></label>
+            {p.has_login ? (
+              <button className="btn" type="submit" name="how" value="signin" style={{ justifyContent: "center" }}>Looks good, take me to sign in</button>
+            ) : (
+              <>
+                <button className="btn secondary gbtn" type="submit" name="how" value="google" formNoValidate>
+                  <GoogleIcon /> Continue with Google
+                </button>
+                <p className="hint" style={{ margin: "-4px 0 0", textAlign: "center" }}>Signs you in and syncs your Google Calendar, so busy times never get booked.</p>
+                <OrLine />
+                <PasswordPair required={false} />
+                <button className="btn" type="submit" name="how" value="password" style={{ justifyContent: "center" }}>Create password and sign in</button>
+              </>
+            )}
+          </form>
         </div>
       </Shell>
     );
