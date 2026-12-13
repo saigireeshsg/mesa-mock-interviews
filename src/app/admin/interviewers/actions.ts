@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { createAuthAdmin } from "@/lib/supabase/admin";
-import { env } from "@/lib/env";
 
 const all = (f: FormData, k: string) => f.getAll(k).map(String).filter(Boolean);
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -42,7 +41,7 @@ export async function saveInterviewer(formData: FormData) {
   const here = id ? `/admin/interviewers/${id}` : "/admin/interviewers/new";
   if (error) back(here, error.message);
   revalidatePath("/admin/interviewers");
-  back(`/admin/interviewers/${data.id}`, id ? "Saved." : "Interviewer added. Send them an invite when ready.", "ok");
+  back(`/admin/interviewers/${data.id}`, id ? "Saved." : "Interviewer added. Create their login below when ready.", "ok");
 }
 
 export async function setStatus(formData: FormData) {
@@ -52,41 +51,6 @@ export async function setStatus(formData: FormData) {
   if (error) back(`/admin/interviewers/${id}`, error.message);
   revalidatePath("/admin/interviewers");
   back(`/admin/interviewers/${id}`, "Status updated.", "ok");
-}
-
-/** Paid terms: commercial details, per-format rates, then the paid flag (which requires a rate). */
-export async function saveCommercials(formData: FormData) {
-  const { supabase } = await requireAdmin();
-  const id = str(formData, "id");
-  const here = `/admin/interviewers/${id}`;
-  const isPaid = str(formData, "is_paid") === "true";
-  const pan = str(formData, "pan").toUpperCase();
-  const gst = str(formData, "gst_no").toUpperCase();
-  if (pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) back(here, "PAN must look like ABCDE1234F.");
-
-  const { error: cErr } = await supabase.from("interviewer_commercials").upsert({
-    interviewer_id: id,
-    pan: pan || null,
-    gst_no: gst || null,
-    finance_vendor_id: str(formData, "finance_vendor_id") || null,
-    contract_signed_on: str(formData, "contract_signed_on") || null,
-  });
-  if (cErr) back(here, cErr.message);
-
-  const rates = [["*", str(formData, "rate_default")], ...all(formData, "rate_format").map((f, i) => [f, all(formData, "rate_amount")[i] ?? ""])]
-    .filter(([, a]) => a !== "")
-    .map(([format, amount]) => ({ interviewer_id: id, format, amount: Number(amount) }));
-  if (rates.some((r) => !Number.isFinite(r.amount) || r.amount < 0)) back(here, "Rates must be positive numbers.");
-  await supabase.from("interviewer_rates").delete().eq("interviewer_id", id);
-  if (rates.length) {
-    const { error } = await supabase.from("interviewer_rates").insert(rates);
-    if (error) back(here, error.message);
-  }
-
-  const { error } = await supabase.rpc("admin_update_interviewer", { p_id: id, p_is_paid: isPaid });
-  if (error) back(here, error.message);
-  revalidatePath("/admin/interviewers");
-  back(here, "Paid terms saved.", "ok");
 }
 
 export async function addSlot(formData: FormData) {
@@ -118,17 +82,23 @@ export async function withdrawSlot(formData: FormData) {
   back(`/admin/interviewers/${id}`, "Slot withdrawn.", "ok");
 }
 
-/** Sends the Supabase invite email; the interviewer's first sign-in links the account to this roster row. */
-export async function inviteInterviewer(formData: FormData) {
+/**
+ * Creates the interviewer's login with a password the admin chose (sign-up stays closed), or resets it.
+ * The auth trigger links a new user to this roster row by email.
+ */
+export async function setLoginPassword(formData: FormData) {
   const { supabase } = await requireAdmin();
   const id = str(formData, "id");
   const here = `/admin/interviewers/${id}`;
+  const password = String(formData.get("password") ?? "");
+  if (password.length < 10) back(here, "Use a password of at least 10 characters.");
   const { data: iv } = await supabase.from("interviewers").select("email, user_id").eq("id", id).single();
   if (!iv) back(here, "Interviewer not found.");
-  if (iv!.user_id) back(here, "This interviewer already has an account.");
-  const { error } = await createAuthAdmin().inviteUserByEmail(iv!.email, {
-    redirectTo: `${env.siteUrl()}/auth/callback`,
-  });
+  const auth = createAuthAdmin();
+  const { error } = iv!.user_id
+    ? await auth.updateUserById(iv!.user_id, { password })
+    : await auth.createUser({ email: iv!.email, password, email_confirm: true });
   if (error) back(here, error.message);
-  back(here, `Invite sent to ${iv!.email}.`, "ok");
+  revalidatePath("/admin/interviewers");
+  back(here, iv!.user_id ? "Password reset. Share it with them privately." : `Login created for ${iv!.email}. Share the password privately.`, "ok");
 }

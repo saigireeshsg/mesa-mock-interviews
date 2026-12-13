@@ -3,16 +3,16 @@ import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { FORMATS, KINDS, STATUSES, label } from "@/lib/taxonomy";
 import { InterviewerForm } from "../form";
-import { addSlot, inviteInterviewer, saveCommercials, setStatus, withdrawSlot } from "../actions";
+import { randomBytes } from "node:crypto";
+import { addSlot, setLoginPassword, setStatus, withdrawSlot } from "../actions";
 
 const fmt = (d: string) =>
   new Date(d).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 const CRITERIA = ["communication", "structure", "role_knowledge", "problem_solving", "self_presentation"] as const;
 
 type Fb = { verdict: string; submitted_at: string } & Record<(typeof CRITERIA)[number], number>;
 type Sess = {
-  id: string; scheduled_at: string; duration_min: number; format: string; status: string; is_paid: boolean; rate_amount: number | null;
+  id: string; scheduled_at: string; duration_min: number; format: string; status: string;
   students: { full_name: string; roll_no: string } | null; feedback: Fb | null; student_ratings: { interviewer_rating: number } | null;
 };
 
@@ -23,17 +23,15 @@ export default async function InterviewerDetail({ params, searchParams }: {
   const { id } = await params;
   const sp = await searchParams;
 
-  const [{ data: iv }, { data: programs }, { data: links }, { data: comm }, { data: rates }, { data: slots }, { data: sessData }] =
+  const [{ data: iv }, { data: programs }, { data: links }, { data: slots }, { data: sessData }] =
     await Promise.all([
       supabase.from("interviewers").select("*").eq("id", id).maybeSingle(),
       supabase.from("programs").select("id, code, name").order("code"),
       supabase.from("interviewer_programs").select("program_id").eq("interviewer_id", id),
-      supabase.from("interviewer_commercials").select("*").eq("interviewer_id", id).maybeSingle(),
-      supabase.from("interviewer_rates").select("format, amount").eq("interviewer_id", id),
       supabase.from("availability_slots").select("id, starts_at, mode, status").eq("interviewer_id", id)
         .gte("ends_at", new Date().toISOString()).neq("status", "withdrawn").order("starts_at").limit(20),
       supabase.from("sessions")
-        .select("id, scheduled_at, duration_min, format, status, is_paid, rate_amount, students(full_name, roll_no), feedback(*), student_ratings(interviewer_rating)")
+        .select("id, scheduled_at, duration_min, format, status, students(full_name, roll_no), feedback(*), student_ratings(interviewer_rating)")
         .eq("interviewer_id", id).order("scheduled_at", { ascending: false }).limit(200),
     ]);
   if (!iv) notFound();
@@ -49,11 +47,8 @@ export default async function InterviewerDetail({ params, searchParams }: {
   const verdicts = { ready: 0, almost: 0, not_ready: 0 } as Record<string, number>;
   withFb.forEach((s) => { verdicts[s.feedback!.verdict] = (verdicts[s.feedback!.verdict] ?? 0) + 1; });
   const avgGiven = CRITERIA.map((c) => [c, withFb.length ? withFb.reduce((a, s) => a + s.feedback![c], 0) / withFb.length : 0] as const);
-  const payable = done.filter((s) => s.is_paid && s.feedback).reduce((a, s) => a + Number(s.rate_amount ?? 0), 0);
-  const blocked = done.filter((s) => s.is_paid && !s.feedback).length;
-
-  const defaultRate = rates?.find((r) => r.format === "*")?.amount ?? "";
-  const formatRates = new Map((rates ?? []).filter((r) => r.format !== "*").map((r) => [r.format, r.amount]));
+  // A readable one-off password suggestion; the admin can overwrite it.
+  const suggestion = `Mesa-${randomBytes(6).toString("base64url")}`;
 
   const kpis: [string, string | number, string?][] = [
     ["Mocks completed", done.length],
@@ -61,7 +56,6 @@ export default async function InterviewerDetail({ params, searchParams }: {
     ["Avg student rating", avgRating, `${ratings.length} ratings`],
     ["Feedback on time", withFb.length ? `${Math.round((onTime / withFb.length) * 100)}%` : "–", `${done.length - withFb.length} missing`],
     ["No-shows", ivNoShows],
-    ...(iv.is_paid ? ([["Payable to date", inr(payable), blocked ? `${blocked} blocked on feedback` : undefined]] as [string, string, string?][]) : []),
   ];
 
   return (
@@ -72,7 +66,7 @@ export default async function InterviewerDetail({ params, searchParams }: {
           <h1>{iv.full_name}</h1>
           <div className="muted">
             {[iv.designation, iv.organisation].filter(Boolean).join(", ") || label(KINDS, iv.kind)}
-            {" · "}{iv.email}{" · "}{iv.is_internal ? "Internal" : "External"}{" · "}{iv.user_id ? "Has signed in" : "Not signed in yet"}
+            {" · "}{iv.email}{" · "}{iv.is_internal ? "Internal" : "External"}{" · "}{iv.user_id ? "Has a login" : "No login yet"}
           </div>
           <div style={{ marginTop: 8 }}>
             {(iv.functions as string[]).map((f) => <span key={f} className="chip">{f}</span>)}
@@ -81,10 +75,6 @@ export default async function InterviewerDetail({ params, searchParams }: {
         </div>
         <div className="row">
           <span className={`badge ${iv.status}`}>{label(STATUSES, iv.status)}</span>
-          {iv.is_paid && <span className="badge paid">Paid</span>}
-          {!iv.user_id && (
-            <form action={inviteInterviewer}><input type="hidden" name="id" value={id} /><button className="btn small">Send invite</button></form>
-          )}
         </div>
       </div>
 
@@ -185,34 +175,20 @@ export default async function InterviewerDetail({ params, searchParams }: {
         <div><InterviewerForm iv={iv} programs={programs ?? []} selectedPrograms={(links ?? []).map((l) => l.program_id)} /></div>
       </details>
 
-      <details className="section">
-        <summary>Paid terms (admin only)</summary>
+      <details className="section" open={!iv.user_id}>
+        <summary>Login access</summary>
         <div>
-          <form action={saveCommercials} style={{ display: "flex", flexDirection: "column", gap: 10, maxWidth: 560 }}>
+          <form action={setLoginPassword} style={{ display: "flex", flexDirection: "column", gap: 10, maxWidth: 460 }}>
             <input type="hidden" name="id" value={id} />
-            <label>Paid per session?
-              <select name="is_paid" defaultValue={String(iv.is_paid)}>
-                <option value="false">No, volunteer</option><option value="true">Yes, paid</option>
-              </select>
+            <p className="muted" style={{ margin: 0 }}>
+              {iv.user_id
+                ? `${iv.email} can sign in. Set a new password here if they forget it.`
+                : `Create a login for ${iv.email}. Share the password with them privately; they sign in from the home page.`}
+            </p>
+            <label>{iv.user_id ? "New password" : "Temporary password"}
+              <input name="password" required minLength={10} defaultValue={suggestion} autoComplete="new-password" />
             </label>
-            <label>Default rate per session (INR)<input name="rate_default" type="number" min={0} step="1" defaultValue={defaultRate} /></label>
-            <fieldset><legend>Rate by format (optional, overrides default)</legend>
-              {FORMATS.map(([v, l]) => (
-                <div key={v} className="row" style={{ marginBottom: 4 }}>
-                  <input type="hidden" name="rate_format" value={v} />
-                  <span style={{ width: 140, fontSize: 13 }}>{l}</span>
-                  <input name="rate_amount" type="number" min={0} step="1" defaultValue={formatRates.get(v) ?? ""} style={{ width: 120 }} />
-                </div>
-              ))}
-            </fieldset>
-            <div className="grid" style={{ gridTemplateColumns: "1fr 1fr" }}>
-              <label>PAN<input name="pan" defaultValue={comm?.pan ?? ""} placeholder="ABCDE1234F" /></label>
-              <label>GST no.<input name="gst_no" defaultValue={comm?.gst_no ?? ""} /></label>
-              <label>Finance vendor ID<input name="finance_vendor_id" defaultValue={comm?.finance_vendor_id ?? ""} /></label>
-              <label>Contract signed<input name="contract_signed_on" type="date" defaultValue={comm?.contract_signed_on ?? ""} /></label>
-            </div>
-            <p className="muted" style={{ margin: 0, fontSize: 12 }}>No bank details are stored here; finance pays from its vendor master.</p>
-            <div><button className="btn small">Save paid terms</button></div>
+            <div><button className="btn small">{iv.user_id ? "Reset password" : "Create login"}</button></div>
           </form>
         </div>
       </details>

@@ -7,11 +7,10 @@ const fmt = (d: string) => new Date(d).toLocaleString("en-IN", { timeZone: "Asia
 export default async function Overview() {
   const { supabase, name } = await requireAdmin();
   const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
-  const [ivs, month, pendingFb, reqs, upcoming] = await Promise.all([
-    supabase.from("interviewers").select("status, is_paid"),
+  const [ivs, month, pendingFb, upcoming] = await Promise.all([
+    supabase.from("interviewers").select("status, user_id"),
     supabase.from("sessions").select("status").gte("scheduled_at", monthStart.toISOString()),
     supabase.from("enrollment_coverage").select("feedback_pending"),
-    supabase.from("access_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
     supabase.from("sessions").select("id, scheduled_at, format, status, interviewers(full_name), students(full_name)")
       .eq("status", "scheduled").gte("scheduled_at", new Date().toISOString()).order("scheduled_at").limit(8),
   ]);
@@ -20,11 +19,10 @@ export default async function Overview() {
   const fbPending = (pendingFb.data ?? []).reduce((a, r) => a + (r.feedback_pending ?? 0), 0);
 
   const kpis: [string, number | string, string?][] = [
-    ["Active interviewers", iv.filter((i) => i.status === "active").length, `${iv.filter((i) => i.is_paid).length} paid`],
+    ["Active interviewers", iv.filter((i) => i.status === "active").length, `${iv.filter((i) => i.user_id).length} with login`],
     ["Awaiting activation", iv.filter((i) => ["invited", "pending_approval", "profile_complete"].includes(i.status)).length],
     ["Mocks this month", sessions.filter((s) => s.status !== "cancelled").length, `${sessions.filter((s) => s.status === "completed").length} completed`],
     ["Feedback pending", fbPending],
-    ["Access requests", reqs.count ?? 0],
   ];
 
   return (

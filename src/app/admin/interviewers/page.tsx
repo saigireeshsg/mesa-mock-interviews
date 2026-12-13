@@ -2,11 +2,11 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { FORMATS, FUNCTIONS, KINDS, STATUSES, label } from "@/lib/taxonomy";
 
-type SP = { q?: string; fn?: string; format?: string; paid?: string; status?: string; program?: string; on?: string };
+type SP = { q?: string; fn?: string; format?: string; status?: string; program?: string; on?: string };
 
 type Row = {
   interviewer_id: string; full_name: string; organisation: string | null; kind: string; is_internal: boolean;
-  is_paid: boolean; status: string; functions: string[]; formats: string[]; sessions_done: number; no_shows: number;
+  has_login: boolean; upcoming: number; status: string; functions: string[]; formats: string[]; sessions_done: number; no_shows: number;
   avg_rating: number | null; last_asked_at: string | null; sessions_this_month: number; max_sessions_per_month: number;
   open_slots_in_window: number;
 };
@@ -28,7 +28,6 @@ export default async function Interviewers({ searchParams }: { searchParams: Pro
       p_format: sp.format || null,
       p_from: window?.from ?? null,
       p_to: window?.to ?? null,
-      p_paid: sp.paid === "paid" ? true : sp.paid === "unpaid" ? false : null,
       p_program: sp.program || null,
       p_include_inactive: sp.status !== "active",
     }),
@@ -63,9 +62,6 @@ export default async function Interviewers({ searchParams }: { searchParams: Pro
           <select name="format" defaultValue={sp.format ?? ""}><option value="">Any</option>{FORMATS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         </label>
         <label>Available on<input type="date" name="on" defaultValue={sp.on} /></label>
-        <label>Paid
-          <select name="paid" defaultValue={sp.paid ?? ""}><option value="">Any</option><option value="paid">Paid</option><option value="unpaid">Unpaid</option></select>
-        </label>
         <label>Status
           <select name="status" defaultValue={sp.status ?? ""}><option value="">Any</option>{STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         </label>
@@ -85,7 +81,7 @@ export default async function Interviewers({ searchParams }: { searchParams: Pro
       <div className="panel" style={{ padding: 0 }}>
         <table>
           <thead>
-            <tr><th>Interviewer</th><th>Expertise</th><th>Status</th><th>This month</th><th>Done / no-shows</th><th>Rating</th><th>Last asked</th>{window && <th>Open slots</th>}</tr>
+            <tr><th>Interviewer</th><th>Expertise</th><th>Status</th><th>This month</th><th>Done · upcoming · no-shows</th><th>Rating</th><th>Last asked</th>{window && <th>Open slots</th>}</tr>
           </thead>
           <tbody>
             {rows.map((r) => (
@@ -100,10 +96,10 @@ export default async function Interviewers({ searchParams }: { searchParams: Pro
                 </td>
                 <td>
                   <span className={`badge ${r.status}`}>{label(STATUSES, r.status)}</span>{" "}
-                  {r.is_paid && <span className="badge paid">Paid</span>}
+                  {!r.has_login && <span className="badge">No login</span>}
                 </td>
                 <td>{r.sessions_this_month} / {r.max_sessions_per_month}</td>
-                <td>{r.sessions_done} / {r.no_shows}</td>
+                <td>{r.sessions_done} · {r.upcoming} · {r.no_shows}</td>
                 <td>{r.avg_rating ?? "–"}</td>
                 <td>{r.last_asked_at ? new Date(r.last_asked_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "Never"}</td>
                 {window && <td>{r.open_slots_in_window}</td>}

@@ -37,10 +37,10 @@ select * from public.import_students('20000000-0000-0000-0000-000000000003', '[
 ]'::jsonb, false);
 
 -- interviewers
-insert into public.interviewers (id, full_name, email, organisation, designation, kind, is_internal, functions, formats, levels, is_paid, status, max_sessions_per_month) values
-  ('40000000-0000-0000-0000-000000000001', 'Asha Iyer',   'asha@mesa.test',      'Mesa School of Business', 'Career Coach', 'coach',   true,  '{Product,Founder''s Office}', '{behavioural,case}', '{pgp,ug_intern}', false, 'active', 20),
-  ('40000000-0000-0000-0000-000000000002', 'Rohan Gupta', 'rohan@founders.test', 'Acme Labs', 'Founder & CEO',        'founder', false, '{Product,Growth}',             '{case,product_sense}', '{pgp,ascend_senior}', false, 'active', 4),
-  ('40000000-0000-0000-0000-000000000003', 'Meera Pillai','meera@cxo.test',      'Northwind', 'COO',                  'cxo',     false, '{Ops,Strategy}',               '{case}', '{ascend_senior}', false, 'invited', 2);
+insert into public.interviewers (id, full_name, email, organisation, designation, kind, is_internal, functions, formats, levels, status, max_sessions_per_month) values
+  ('40000000-0000-0000-0000-000000000001', 'Asha Iyer',   'asha@mesa.test',      'Mesa School of Business', 'Career Coach', 'coach',   true,  '{Product,Founder''s Office}', '{behavioural,case}', '{pgp,ug_intern}', 'active', 20),
+  ('40000000-0000-0000-0000-000000000002', 'Rohan Gupta', 'rohan@founders.test', 'Acme Labs', 'Founder & CEO',        'founder', false, '{Product,Growth}',             '{case,product_sense}', '{pgp,ascend_senior}', 'active', 4),
+  ('40000000-0000-0000-0000-000000000003', 'Meera Pillai','meera@cxo.test',      'Northwind', 'COO',                  'cxo',     false, '{Ops,Strategy}',               '{case}', '{ascend_senior}', 'invited', 2);
 
 insert into public.interviewer_programs (interviewer_id, program_id) values
   ('40000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001'),
@@ -48,12 +48,6 @@ insert into public.interviewer_programs (interviewer_id, program_id) values
   ('40000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000003'),
   ('40000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000003');
 
-insert into public.interviewer_commercials (interviewer_id, pan, finance_vendor_id, contract_signed_on) values
-  ('40000000-0000-0000-0000-000000000002', 'ABCDE1234F', 'VEND-0042', '2026-12-01');
-insert into public.interviewer_rates (interviewer_id, format, amount) values
-  ('40000000-0000-0000-0000-000000000002', '*', 2500),
-  ('40000000-0000-0000-0000-000000000002', 'case', 3000);
-select public.admin_update_interviewer('40000000-0000-0000-0000-000000000002', p_is_paid => true);
 
 -- interviewer logins (trigger links them to their roster rows)
 insert into auth.users (id, email) values

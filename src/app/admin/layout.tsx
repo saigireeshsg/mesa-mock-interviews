@@ -7,14 +7,13 @@ import { Nav } from "./nav";
 const initials = (s: string) => s.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { supabase, user, name, role } = await requireAdmin();
-  const { count } = await supabase.from("access_requests").select("id", { count: "exact", head: true }).eq("status", "pending");
+  const { user, name, role } = await requireAdmin();
   const display = name ?? user.email!.split("@")[0];
   return (
     <div className="shell">
       <aside className="side">
         <Link href="/" style={{ textDecoration: "none" }}><Wordmark /></Link>
-        <Nav pending={count ?? 0} />
+        <Nav />
         <details className="profile">
           <summary>
             <span className="avatar">{initials(display)}</span>

@@ -1,7 +1,7 @@
--- R15-R25: booking rules, outcomes, feedback, payable rule and payout export.
+-- Booking rules, outcomes and feedback.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(17);
 
 create function pg_temp.login(p uuid) returns void language plpgsql as $$
 begin
@@ -26,13 +26,10 @@ grant select on ids to authenticated;
 create temp table out (k text primary key, id uuid);
 grant all on out to authenticated;
 
--- admin books Aarav with paid founder Rohan for a case interview
+-- admin books Aarav with founder Rohan for a case interview
 select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
-insert into out select 'paid', (public.book_session((select rohan_slot1 from ids), (select aarav from ids), 'case')).id;
-select results_eq(
-  $$ select is_paid, rate_amount, currency::text from public.sessions where id = (select id from out where k = 'paid') $$,
-  $$ values (true, 3000.00::numeric(10,2), 'INR') $$,
-  'paid session snapshots the format rate');
+insert into out select 'r', (public.book_session((select rohan_slot1 from ids), (select aarav from ids), 'case')).id;
+select is((select status::text from public.sessions where id = (select id from out where k = 'r')), 'scheduled', 'session is scheduled');
 select is((select status::text from public.availability_slots where id = (select rohan_slot1 from ids)), 'booked', 'slot is booked');
 select throws_ok($$ select public.book_session((select rohan_slot1 from ids), (select diya from ids), 'case') $$,
                  'P0001', 'slot is not open', 'a slot cannot be double-booked');
@@ -63,45 +60,32 @@ select throws_ok($$ select public.book_session((select rohan_slot2 from ids), (s
 
 -- outcome: not before the session starts
 select pg_temp.login('00000000-0000-0000-0000-0000000000c2');
-select throws_ok($$ select public.mark_session((select id from out where k = 'paid'), 'completed') $$,
+select throws_ok($$ select public.mark_session((select id from out where k = 'r'), 'completed') $$,
                  'P0001', 'session has not started yet', 'cannot complete a future session');
 reset role;
 update public.sessions set scheduled_at = date_trunc('month', now()) + interval '1 hour'
- where id = (select id from out where k = 'paid');
+ where id = (select id from out where k = 'r');
 select pg_temp.login('00000000-0000-0000-0000-0000000000c2');
-select lives_ok($$ select public.mark_session((select id from out where k = 'paid'), 'completed') $$, 'interviewer marks completed');
-
--- payable rule: completed is not enough, feedback must exist
-select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
-select is((select count(*)::int from public.payable_sessions), 0, 'no feedback, not payable');
+select lives_ok($$ select public.mark_session((select id from out where k = 'r'), 'completed') $$, 'interviewer marks completed');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000000c1');  -- Asha is not this session's interviewer
 select throws_ok(
   $$ insert into public.feedback (session_id, communication, structure, role_knowledge, problem_solving, self_presentation,
                                   strengths, top_fixes, verdict, submitted_by)
-     values ((select id from out where k = 'paid'), 3, 3, 3, 3, 3, 'x', '{y}', 'ready', auth.uid()) $$,
+     values ((select id from out where k = 'r'), 3, 3, 3, 3, 3, 'x', '{y}', 'ready', auth.uid()) $$,
   '42501', null, 'only the session''s interviewer can submit feedback');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000000c2');
 select throws_ok(
   $$ insert into public.feedback (session_id, communication, structure, role_knowledge, problem_solving, self_presentation,
                                   strengths, top_fixes, verdict, submitted_by)
-     values ((select id from out where k = 'paid'), 3, 3, 3, 3, 3, 'x', '{a,b,c,d}', 'ready', auth.uid()) $$,
+     values ((select id from out where k = 'r'), 3, 3, 3, 3, 3, 'x', '{a,b,c,d}', 'ready', auth.uid()) $$,
   '23514', null, 'at most 3 fixes');
 select lives_ok(
   $$ insert into public.feedback (session_id, communication, structure, role_knowledge, problem_solving, self_presentation,
                                   strengths, top_fixes, verdict, submitted_by)
-     values ((select id from out where k = 'paid'), 3, 4, 2, 3, 3, 'Sharp market sizing', '{Slow down,Summarise first}', 'almost', auth.uid()) $$,
+     values ((select id from out where k = 'r'), 3, 4, 2, 3, 3, 'Sharp market sizing', '{Slow down,Summarise first}', 'almost', auth.uid()) $$,
   'interviewer submits rubric');
-
-select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
-select results_eq(
-  $$ select full_name, pan, sessions, gross from public.payout_export(now()::date) $$,
-  $$ values ('Rohan Gupta', 'ABCDE1234F', 1, 3000.00::numeric) $$,
-  'payout export lists the payable session with PAN');
-
-select pg_temp.login('00000000-0000-0000-0000-0000000000b1');
-select throws_ok($$ select * from public.payout_export(now()::date) $$, '42501', 'admin only', 'leadership cannot export payouts');
 
 -- late cancel: within 12h of start
 reset role;

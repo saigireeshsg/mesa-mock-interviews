@@ -26,12 +26,12 @@ select ok(
 
 select ok(
   (select count(*) from pg_views where schemaname = 'public'
-     and viewname in ('enrollment_coverage', 'cohort_coverage', 'cohort_rubric_averages', 'payable_sessions')
-     and definition is not null) = 4
+     and viewname in ('enrollment_coverage', 'cohort_coverage', 'cohort_rubric_averages')
+     and definition is not null) = 3
   and (select bool_and(coalesce(c.reloptions::text like '%security_invoker=true%', false))
        from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'v'
-         and c.relname in ('enrollment_coverage', 'cohort_coverage', 'cohort_rubric_averages', 'payable_sessions')),
+         and c.relname in ('enrollment_coverage', 'cohort_coverage', 'cohort_rubric_averages')),
   'all reporting views are security_invoker');
 
 select * from finish();

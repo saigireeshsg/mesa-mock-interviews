@@ -6,7 +6,7 @@ const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["nor
 
 export const metadata = {
   title: "Mesa Placements · Mock interviews",
-  description: "The placement team's workspace for mock interviews: interviewer roster, booking, feedback and payouts.",
+  description: "The placement team's workspace for mock interviews: onboard interviewers and track every mock they run.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
