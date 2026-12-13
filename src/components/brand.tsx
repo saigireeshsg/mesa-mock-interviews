@@ -16,7 +16,7 @@ export function Wordmark() {
     <span className="wordmark">
       <MesaMark size={26} />
       <span>
-        <b>mesa</b> <em>placements</em>
+        <b>mesa</b> <em>mock interviews</em>
       </span>
     </span>
   );
