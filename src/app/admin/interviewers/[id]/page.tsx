@@ -8,8 +8,8 @@ import { Tabs } from "@/components/tabs";
 import { CopyField } from "@/components/copy-field";
 import { DAYS, PARTS } from "@/lib/availability";
 import { FORMATS, KINDS, LEVELS, STATUSES, label } from "@/lib/taxonomy";
-import { InterviewerForm } from "../form";
-import { addSlot, sendOnboardingLink, setLoginPassword, setStatus, withdrawSlot } from "../actions";
+import { ClearDraft, ProfileForm } from "@/components/profile-form";
+import { addSlot, saveInterviewer, sendOnboardingLink, setLoginPassword, setStatus, withdrawSlot } from "../actions";
 
 const fmt = (d: string) =>
   new Date(d).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -97,7 +97,7 @@ export default async function InterviewerDetail({ params, searchParams }: {
       <Tabs base={`/admin/interviewers/${id}`} current={tab}
         items={[["overview", "Overview"], ["activity", "Activity", sessions.length], ["availability", "Availability", (slots ?? []).filter((s) => s.status === "open").length], ["settings", "Settings"]]} />
 
-      {sp.ok && <div className="alert ok">{sp.ok}</div>}
+      {sp.ok && <div className="alert ok">{sp.ok}<ClearDraft keys={["iv-new", `iv-${id}`]} /></div>}
       {sp.error && <div className="alert err">{sp.error}</div>}
 
       {tab === "overview" && (
@@ -271,7 +271,8 @@ export default async function InterviewerDetail({ params, searchParams }: {
 
           <details className="section">
             <summary>Edit full profile</summary>
-            <div><InterviewerForm iv={iv} programs={programs ?? []} selectedPrograms={(links ?? []).map((l) => l.program_id)} /></div>
+            <div><ProfileForm mode="admin" layout="all" action={saveInterviewer} hidden={{ id }} data={iv} programs={programs ?? []}
+              selectedPrograms={(links ?? []).map((l) => l.program_id)} draftKey={`iv-${id}`} submitLabel="Save changes" /></div>
           </details>
         </>
       )}

@@ -2,8 +2,8 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { Tabs } from "@/components/tabs";
 import { KINDS } from "@/lib/taxonomy";
-import { InterviewerForm } from "../form";
-import { quickAddInterviewer } from "../actions";
+import { ProfileForm } from "@/components/profile-form";
+import { quickAddInterviewer, saveInterviewer } from "../actions";
 
 /** Two ways in: the admin fills the profile, or sends the interviewer a link to fill it themselves. */
 export default async function NewInterviewer({ searchParams }: { searchParams: Promise<{ error?: string; tab?: string }> }) {
@@ -23,8 +23,8 @@ export default async function NewInterviewer({ searchParams }: { searchParams: P
       {tab === "link" ? (
         <form action={quickAddInterviewer} className="panel" style={{ maxWidth: 560, display: "flex", flexDirection: "column", gap: 14 }}>
           <p className="muted" style={{ margin: 0 }}>Add their name and email. You get a personal link to send them, and they fill in the rest.</p>
-          <label>Full name<input name="full_name" required autoFocus /></label>
-          <label>Email<input name="email" type="email" required /></label>
+          <label>Full name<input name="full_name" required autoFocus autoComplete="off" placeholder="Ananya Rao" /></label>
+          <label>Email<input name="email" type="email" required autoComplete="off" placeholder="ananya@company.com" /><span className="hint">The link is tied to this email. They can't change it.</span></label>
           <div className="g2">
             <label>Type
               <select name="kind" defaultValue="founder">{KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
@@ -36,9 +36,7 @@ export default async function NewInterviewer({ searchParams }: { searchParams: P
           <div><button className="btn" type="submit">Add and get link</button></div>
         </form>
       ) : (
-        <div className="panel">
-          <InterviewerForm programs={programs ?? []} />
-        </div>
+        <ProfileForm mode="admin" action={saveInterviewer} hidden={{}} programs={programs ?? []} draftKey="iv-new" submitLabel="Add interviewer" />
       )}
     </>
   );

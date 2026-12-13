@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(12);
 
 create function pg_temp.login(p uuid) returns void language plpgsql as $$
 begin
@@ -46,6 +46,14 @@ select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
 select public.admin_create_onboarding_link('40000000-0000-0000-0000-000000000003');
 reset role;
 select is(public.onboarding_profile((select t from tok)), null, 'issuing a new link retires the old one');
+
+select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
+select lives_ok($$ select public.admin_update_profile_extras('40000000-0000-0000-0000-000000000001',
+  '{"weekly_availability":["mon:evening"],"session_length_min":"60","min_notice_hours":"48"}') $$, 'admin sets availability');
+reset role;
+select results_eq($$ select weekly_availability, session_length_min, min_notice_hours, headline from public.interviewers
+                     where id = '40000000-0000-0000-0000-000000000001' $$,
+                  $$ values ('{mon:evening}'::text[], 60, 48, null::text) $$, 'only the keys sent change');
 
 select * from finish();
 rollback;

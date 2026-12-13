@@ -113,9 +113,11 @@ a.role:hover { border-color: var(--ink); transform: translateY(-1px); }
 .hl li { display: flex; gap: 10px; } .hl li::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--hi); border: 1px solid #a3c95f; margin-top: 7px; flex: none; }
 .week { border-collapse: separate; border-spacing: 4px; width: auto; }
 .week th, .week td { border: 0; padding: 0; text-align: center; font-size: 12px; text-transform: none; letter-spacing: 0; }
-.week td span, .week td label { width: 64px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: var(--chip); color: var(--muted); font-size: 12px; cursor: pointer; }
+.week td span, .week td label { width: 56px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: var(--chip); color: var(--muted); font-size: 12px; cursor: pointer; }
 .week td span.on { background: var(--ink); color: #fff; }
+.week td label { color: transparent; } .week td label:hover { background: var(--line); }
 .week td label:has(input:checked) { background: var(--ink); color: #fff; }
+.week td label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 1px; }
 .week td label input { position: absolute; opacity: 0; pointer-events: none; }
 .copybox { display: flex; gap: 8px; } .copybox input { font-size: 13px; color: var(--ink-2); background: var(--chip); }
 
@@ -198,3 +200,54 @@ details.section > div { padding: 0 18px 18px; }
 .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .consent { flex-direction: row; gap: 10px; align-items: flex-start; font-weight: 400; } .consent input { margin-top: 3px; }
 @media (max-width: 700px) { .g2, .g3 { grid-template-columns: 1fr; } .week td span, .week td label { width: 40px; } }
+
+/* profile form (stepper) */
+.pf { display: flex; flex-direction: column; gap: 16px; padding-bottom: 8px; }
+.pf-sec { display: flex; flex-direction: column; gap: 18px; margin: 0; }
+.pf-sec[hidden] { display: none; }
+.pf-sec > header h2 { font-size: 17px; margin: 0 0 2px; } .pf-sec > header .hint { margin: 0; }
+.pf.all .pf-sec { box-shadow: none; }
+.pf-progress { position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 8px 0 4px; }
+.pf-progress ol { list-style: none; display: flex; gap: 4px; padding: 0; margin: 0 0 10px; overflow-x: auto; }
+.pf-progress li button { display: inline-flex; align-items: center; gap: 8px; height: var(--h-md); padding: 0 12px 0 4px; border: 0; background: none;
+  font: 500 14px var(--sans); color: var(--muted); cursor: pointer; white-space: nowrap; border-radius: var(--r-ctl); }
+.pf-progress li button:disabled { cursor: default; opacity: .6; }
+.pf-progress li button span { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; background: var(--chip); color: var(--ink-2); }
+.pf-progress li.on button { color: var(--ink); } .pf-progress li.on button span { background: var(--ink); color: #fff; }
+.pf-progress li.done button { color: var(--ink-2); } .pf-progress li.done button span { background: var(--hi); color: var(--ink); }
+.pf-progress .bar { height: 4px; }
+.pf-photo { display: flex; gap: 18px; align-items: center; }
+.pf-photo .file { gap: 8px; } .pf-photo .file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.pf-photo .file .btn { align-self: flex-start; }
+.pf-photo .file:focus-within .btn { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pf-group { display: flex; flex-direction: column; gap: 8px; }
+.pf-label { font-size: 13px; font-weight: 500; color: var(--ink-2); display: flex; gap: 8px; align-items: baseline; }
+.req { font-size: 11px; color: var(--warn); font-weight: 500; }
+.hint.count { align-self: flex-end; margin-top: -2px; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pills label { flex-direction: row; align-items: center; height: 36px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: var(--r-pill);
+  background: var(--panel); color: var(--ink-2); font-weight: 500; cursor: pointer; user-select: none; }
+.pills label:hover { border-color: var(--ink); }
+.pills label:has(input:checked) { background: var(--ink); border-color: var(--ink); color: #fff; }
+.pills label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pills input { position: absolute; opacity: 0; pointer-events: none; }
+.taginput { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: var(--h-md); padding: 4px 6px; border: 1px solid var(--line-2); border-radius: var(--r-ctl); background: #fff; }
+.taginput:focus-within { outline: 2px solid var(--ink); outline-offset: -1px; }
+.taginput .tag { margin: 0; gap: 4px; padding-right: 4px; }
+.taginput .tag button { border: 0; background: none; cursor: pointer; font-size: 15px; line-height: 1; color: var(--muted); padding: 0 4px; }
+.taginput input { border: 0; outline: 0; height: 30px; flex: 1; min-width: 120px; padding: 0 6px; }
+.scroll-x { overflow-x: auto; }
+.pf-preview { display: flex; gap: 14px; align-items: flex-start; border: 1px solid var(--line); border-radius: var(--r-card); padding: 16px; }
+.pf-preview .nm { font-weight: 600; font-size: 15px; } .pf-preview .sub { font-size: 13px; color: var(--muted); }
+.pf-summary { display: grid; grid-template-columns: 120px 1fr; gap: 8px 16px; margin: 0; font-size: 14px; }
+.pf-summary dt { color: var(--muted); } .pf-summary dd { margin: 0; }
+.pf-edits { display: flex; flex-wrap: wrap; gap: 4px; }
+.pf-foot { position: sticky; bottom: 0; z-index: 3; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  background: var(--bg); border-top: 1px solid var(--line); padding: 12px 0; }
+.pf-note { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0; }
+@media (max-width: 700px) {
+  .pf-progress li button { font-size: 0; padding: 0 2px; } .pf-progress li.on button { font-size: 14px; }
+  .pf-summary { grid-template-columns: 1fr; } .pf-photo { flex-direction: column; align-items: flex-start; }
+  .pf-foot .hint { display: none; } .pf-foot .row { width: 100%; justify-content: flex-end; }
+}
+@media (max-width: 700px) { .ob-sub { display: none; } .ob-top { padding: 14px 20px; } }
