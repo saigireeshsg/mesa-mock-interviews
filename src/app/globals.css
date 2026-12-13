@@ -313,3 +313,11 @@ details.section > div { padding: 0 18px 18px; }
 .bk-confirm { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .bk-confirm h3 { font-size: 15px; margin: 0 0 12px; }
 @media (max-width: 820px) { .bk { grid-template-columns: 1fr; } }
+
+/* company and college logos */
+.org-logo { position: relative; display: inline-grid; place-items: center; flex: none; border-radius: 6px; background: var(--chip); color: var(--ink-2); font-weight: 600; overflow: hidden; border: 1px solid var(--line); }
+.org-logo i { position: absolute; inset: 0; background: #fff center / contain no-repeat; }
+.org-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.org-list li { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.org-list li > span { display: flex; flex-direction: column; } .org-name { font-weight: 500; color: var(--ink); }
+.org-current { display: flex; align-items: center; gap: 8px; margin-top: 2px; }

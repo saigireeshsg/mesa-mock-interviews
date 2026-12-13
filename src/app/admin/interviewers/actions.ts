@@ -57,6 +57,7 @@ export async function saveInterviewer(formData: FormData) {
       interview_approach: str(formData, "interview_approach"),
       scheduling_link: str(formData, "scheduling_link"),
       past_companies: list(str(formData, "past_companies")),
+      education: list(str(formData, "education")),
       target_companies: list(str(formData, "target_companies")),
       target_roles: list(str(formData, "target_roles")),
       highlights: all(formData, "highlights"),

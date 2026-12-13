@@ -9,11 +9,13 @@ import { hideBusy } from "@/lib/google";
 import { byDay, fmtDay, fmtTime } from "@/lib/time";
 import { FORMATS } from "@/lib/taxonomy";
 import { bookSlot } from "./actions";
+import { OrgList, OrgLogo, type Orgs } from "@/components/org-logo";
 
 type Page = {
   id: string; full_name: string; photo_url: string | null; headline: string | null; designation: string | null;
   organisation: string | null; linkedin_url: string | null; bio: string | null; highlights: string[]; functions: string[];
   formats: string[]; target_companies: string[]; interview_approach: string | null; session_length_min: number;
+  past_companies: string[]; education: string[]; orgs: Orgs;
   accepting: boolean; slots: { id: string; starts_at: string; ends_at: string }[];
 };
 
@@ -58,11 +60,16 @@ export default async function Book({ params, searchParams }: {
         <aside className="panel bk-who">
           <Avatar name={p.full_name} src={p.photo_url} size="lg" />
           <h1>{p.full_name}</h1>
-          <p className="muted" style={{ margin: 0 }}>{[p.designation, p.organisation].filter(Boolean).join(" at ")}</p>
+          <p className="muted org-current" style={{ margin: 0 }}>
+            {p.organisation && <OrgLogo name={p.organisation} orgs={p.orgs ?? {}} size={20} />}
+            {[p.designation, p.organisation].filter(Boolean).join(" at ")}
+          </p>
           {p.headline && <p style={{ margin: "10px 0 0" }}>{p.headline}</p>}
           <div className="bk-meta"><span className="chip">{p.session_length_min} min</span><span className="chip">Google Meet</span></div>
           {p.formats.length > 0 && <><h3>Formats</h3><div>{p.formats.map((f) => <span className="chip" key={f}>{fmt(f)}</span>)}</div></>}
           {p.target_companies.length > 0 && <><h3>Good fit for</h3><div>{p.target_companies.map((c) => <span className="tag fit" key={c}>{c}</span>)}</div></>}
+          {(p.past_companies ?? []).length > 0 && <><h3>Previously</h3><OrgList names={p.past_companies} orgs={p.orgs ?? {}} /></>}
+          {(p.education ?? []).length > 0 && <><h3>Education</h3><OrgList names={p.education} orgs={p.orgs ?? {}} /></>}
           {p.highlights.filter(Boolean).length > 0 && <><h3>Highlights</h3><ul className="bk-hl">{p.highlights.filter(Boolean).map((h) => <li key={h}>{h}</li>)}</ul></>}
           {p.linkedin_url && <a className="btn secondary sm" href={p.linkedin_url} target="_blank" rel="noreferrer" style={{ marginTop: 14 }}>LinkedIn</a>}
         </aside>

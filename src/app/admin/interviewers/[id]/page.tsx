@@ -9,6 +9,7 @@ import { CopyField } from "@/components/copy-field";
 import { DAYS, PARTS } from "@/lib/availability";
 import { FORMATS, KINDS, LEVELS, STATUSES, label } from "@/lib/taxonomy";
 import { ClearDraft, ProfileForm } from "@/components/profile-form";
+import { OrgList, type Orgs } from "@/components/org-logo";
 import { addSlot, saveInterviewer, sendOnboardingLink, setLoginPassword, setStatus, withdrawSlot } from "../actions";
 
 const fmt = (d: string) =>
@@ -44,6 +45,11 @@ export default async function InterviewerDetail({ params, searchParams }: {
       .order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (!iv) notFound();
+  const orgNames = [iv.organisation, ...(iv.past_companies ?? []), ...(iv.education ?? [])].filter(Boolean) as string[];
+  const { data: orgRows } = orgNames.length
+    ? await supabase.from("organizations").select("name, domain, logo_url").in("name", orgNames)
+    : { data: [] };
+  const orgs: Orgs = Object.fromEntries((orgRows ?? []).map((o) => [o.name, { domain: o.domain, logo_url: o.logo_url }]));
 
   const sessions = (sessData ?? []) as unknown as Sess[];
   const done = sessions.filter((s) => s.status === "completed");
@@ -132,7 +138,9 @@ export default async function InterviewerDetail({ params, searchParams }: {
             </div>
             <div className="panel">
               <h2>Background</h2>
-              <div>{(iv.past_companies ?? []).map((c: string) => <span key={c} className="tag">{c}</span>)}</div>
+              <OrgList names={[iv.organisation, ...(iv.past_companies ?? [])]} orgs={orgs} sub={(n) => (n === iv.organisation ? "Current" : undefined)} />
+              {(iv.education ?? []).length > 0 && <><h3 className="muted" style={{ fontWeight: 500, marginTop: 14 }}>Education</h3><OrgList names={iv.education} orgs={orgs} /></>}
+              <div style={{ height: 10 }} />
               <div className="hint">{[(iv.sectors ?? []).join(", "), (iv.languages ?? []).join(", ")].filter(Boolean).join(" · ") || "No sectors or languages added."}</div>
             </div>
           </div>

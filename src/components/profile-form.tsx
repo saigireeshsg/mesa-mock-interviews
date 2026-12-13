@@ -8,7 +8,7 @@ import { DAYS, PARTS } from "@/lib/availability";
 export type ProfileData = {
   full_name?: string; email?: string; phone?: string | null; linkedin_url?: string | null; photo_url?: string | null;
   city?: string | null; timezone?: string; organisation?: string | null; designation?: string | null;
-  years_experience?: number | null; headline?: string | null; bio?: string | null; past_companies?: string[];
+  years_experience?: number | null; headline?: string | null; bio?: string | null; past_companies?: string[]; education?: string[];
   functions?: string[]; formats?: string[]; levels?: string[]; sectors?: string[]; target_companies?: string[];
   target_roles?: string[]; highlights?: string[]; interview_approach?: string | null; languages?: string[];
   modes?: string[]; max_sessions_per_month?: number; scheduling_link?: string | null; weekly_availability?: string[];
@@ -245,6 +245,7 @@ export function ProfileForm(p: Props) {
           <label>Company<input name="organisation" required={p.mode === "self"} defaultValue={d.organisation ?? ""} placeholder="Razorpay" autoComplete="organization" /></label>
           <label>Years of experience<input name="years_experience" type="number" inputMode="numeric" min={0} max={60} defaultValue={d.years_experience ?? ""} /></label>
           <label>Previous companies<TagInput name="past_companies" initial={d.past_companies ?? []} placeholder="Type and press Enter" /></label>
+          <label>Education<TagInput name="education" initial={d.education ?? []} placeholder="BITS Pilani, IIM Ahmedabad" /></label>
         </div>
         <label>One-line headline<Counter name="headline" max={120} initial={d.headline ?? ""} placeholder="Product lead, ex-Flipkart. Hired 40+ APMs." /></label>
         <label>Short bio<Counter name="bio" max={1200} rows={4} initial={d.bio ?? ""} placeholder="A few lines about your career and what you like helping with." /></label>

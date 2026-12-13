@@ -18,6 +18,7 @@ export function profilePayload(f: FormData, photo_url: string | null) {
     headline: str(f, "headline"),
     bio: str(f, "bio"),
     past_companies: list(str(f, "past_companies")),
+    education: list(str(f, "education")),
     functions: all(f, "functions"),
     formats: all(f, "formats"),
     levels: all(f, "levels"),
