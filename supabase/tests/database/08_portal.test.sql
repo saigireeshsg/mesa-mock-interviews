@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(19);
 
 create function pg_temp.login(p uuid) returns void language plpgsql as $$
 begin
@@ -63,6 +63,11 @@ select throws_ok($$ select public.interviewer_dashboard() $$, '42501', null, 'ad
 reset role;
 create temp table slug as select booking_slug s from public.interviewers where id = '40000000-0000-0000-0000-000000000001';
 grant select on slug to anon;
+update public.interviewers set consent_at = null where id = '40000000-0000-0000-0000-000000000001';
+set local role anon;
+select is((select public.public_booking_page(s) from slug), null, 'no public page before the interviewer agrees to be listed');
+reset role;
+update public.interviewers set consent_at = now() where id = '40000000-0000-0000-0000-000000000001';
 set local role anon;
 select ok((select jsonb_array_length(public.public_booking_page(s)->'slots') > 0 and not (public.public_booking_page(s) ? 'email') from slug), 'public page lists open times and hides contact details');
 reset role;
