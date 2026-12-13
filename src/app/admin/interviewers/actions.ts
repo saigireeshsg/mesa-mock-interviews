@@ -40,7 +40,7 @@ export async function saveInterviewer(formData: FormData) {
     p: payload,
     p_program_ids: all(formData, "programs"),
   });
-  const here = id ? `/admin/interviewers/${id}?tab=settings` : "/admin/interviewers/new";
+  const here = id ? `/admin/interviewers/${id}?tab=settings` : "/admin/interviewers/new?tab=manual";
   if (error) back(here, error.message);
 
   let photo_url: string | undefined;

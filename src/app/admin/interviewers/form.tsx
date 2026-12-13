@@ -64,7 +64,7 @@ export function InterviewerForm({ iv = {}, programs, selectedPrograms = [] }: {
       </div>
       <fieldset><legend>Profile shown to students</legend>
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <label>Photo<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" /><span className="hint">Replaces the current photo. Under 2 MB.</span></label>
+          <label>Photo<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" /><span className="hint">JPG, PNG or WebP, under 2 MB.</span></label>
           <label>Headline<input name="headline" maxLength={120} defaultValue={iv.headline ?? ""} /></label>
           <label>Bio<textarea name="bio" rows={3} maxLength={1200} defaultValue={iv.bio ?? ""} /></label>
           {[...(iv.highlights ?? []), "", "", ""].slice(0, 3).map((h, i) => (
