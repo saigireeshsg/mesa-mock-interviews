@@ -24,8 +24,8 @@ export async function bookSlot(f: FormData) {
     // Event goes on the interviewer's calendar when connected, otherwise on the admin's, so a Meet link always exists if anyone is connected.
     const svc = createServiceClient();
     const [{ data: iv }, { data: st }] = await Promise.all([
-      svc.from("interviewers").select("full_name, email, user_id").eq("id", s.interviewer_id).single(),
-      svc.from("students").select("full_name, email").eq("id", s.student_id).single(),
+      svc.from("interviewers").select("full_name, email, user_id, is_demo").eq("id", s.interviewer_id).single(),
+      svc.from("students").select("full_name, email, is_demo").eq("id", s.student_id).single(),
     ]);
     const owners = [iv?.user_id, user.id].filter(Boolean) as string[];
     const { data: conns } = await svc.from("calendar_connections").select("user_id").in("user_id", owners);
@@ -36,7 +36,8 @@ export async function bookSlot(f: FormData) {
         const ev = await createMeetEvent(owner, {
           summary: `Mesa mock interview: ${st.full_name} with ${iv.full_name}`,
           description: `Format: ${s.format.replace(/_/g, " ")}\nBooked through Mesa Mock Interviews.`,
-          start: s.scheduled_at, end, attendees: [iv.email, st.email],
+          start: s.scheduled_at, end, // Demo people never get calendar invites: their addresses are made up.
+          attendees: [iv.is_demo ? null : iv.email, st.is_demo ? null : st.email].filter(Boolean) as string[],
         });
         await svc.from("sessions").update({ meeting_url: ev.meetUrl, calendar_event_id: ev.eventId }).eq("id", s.id);
         meet = Boolean(ev.meetUrl);
