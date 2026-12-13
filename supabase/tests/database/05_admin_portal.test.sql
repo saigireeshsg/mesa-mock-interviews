@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(7);
+select plan(8);
 
 create function pg_temp.login(p uuid) returns void language plpgsql as $$
 begin
@@ -16,6 +16,10 @@ select is((select role::text from public.profiles where id = '00000000-0000-0000
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000e2', 'stranger@x.test');
 select is((select count(*)::int from public.profiles where id = '00000000-0000-0000-0000-0000000000e2'), 0,
           'unknown emails get no role');
+-- either order: auth user first, invite second
+insert into public.staff_invites (email, role) values ('Stranger@X.test', 'admin');
+select is((select role::text from public.profiles where id = '00000000-0000-0000-0000-0000000000e2'), 'admin',
+          'invite after the auth user exists grants the role');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000000e1');
 create temp table saved as
