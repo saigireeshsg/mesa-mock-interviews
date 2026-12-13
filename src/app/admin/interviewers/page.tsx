@@ -48,7 +48,7 @@ export default async function Interviewers({ searchParams }: { searchParams: Pro
     <>
       <div className="head">
         <div>
-          <h1>Interviewer directory</h1>
+          <div className="crumb">Workspace</div><h1>Interviewers</h1>
           <div className="muted">Least recently asked first, so the same founders are not asked every week.</div>
         </div>
         <Link className="btn" href="/admin/interviewers/new">+ Add interviewer</Link>

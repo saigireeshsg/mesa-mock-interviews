@@ -1,0 +1,110 @@
+import "server-only";
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createServiceClient } from "@/lib/supabase/admin";
+import { env } from "@/lib/env";
+
+export const GOOGLE_SCOPES = ["openid", "email", "https://www.googleapis.com/auth/calendar.events"];
+
+export const googleConfigured = () =>
+  Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.CALENDAR_TOKEN_KEY);
+
+export const redirectUri = () => `${env.siteUrl()}/api/google/callback`;
+
+// ---- token encryption (AES-256-GCM, key = 32 random bytes, base64 in CALENDAR_TOKEN_KEY) ----
+function key() {
+  const k = Buffer.from(process.env.CALENDAR_TOKEN_KEY ?? "", "base64");
+  if (k.length !== 32) throw new Error("CALENDAR_TOKEN_KEY must be 32 bytes, base64-encoded");
+  return k;
+}
+export function encrypt(plain: string) {
+  const iv = randomBytes(12);
+  const c = createCipheriv("aes-256-gcm", key(), iv);
+  const body = Buffer.concat([c.update(plain, "utf8"), c.final()]);
+  return [iv, c.getAuthTag(), body].map((b) => b.toString("base64")).join(".");
+}
+export function decrypt(blob: string) {
+  const [iv, tag, body] = blob.split(".").map((s) => Buffer.from(s, "base64"));
+  const d = createDecipheriv("aes-256-gcm", key(), iv);
+  d.setAuthTag(tag);
+  return Buffer.concat([d.update(body), d.final()]).toString("utf8");
+}
+
+export function authUrl(state: string) {
+  const p = new URLSearchParams({
+    client_id: process.env.GOOGLE_CLIENT_ID!,
+    redirect_uri: redirectUri(),
+    response_type: "code",
+    scope: GOOGLE_SCOPES.join(" "),
+    access_type: "offline",
+    prompt: "consent",
+    include_granted_scopes: "true",
+    state,
+  });
+  return `https://accounts.google.com/o/oauth2/v2/auth?${p}`;
+}
+
+async function token(body: Record<string, string>) {
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID!, client_secret: process.env.GOOGLE_CLIENT_SECRET!, ...body }),
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error_description ?? json.error ?? "Google token request failed");
+  return json as { access_token: string; refresh_token?: string; id_token?: string; scope: string; expires_in: number };
+}
+
+export async function exchangeCode(code: string) {
+  const t = await token({ code, grant_type: "authorization_code", redirect_uri: redirectUri() });
+  // id_token comes straight from Google's token endpoint over TLS, so reading its payload is safe here.
+  const email = t.id_token ? JSON.parse(Buffer.from(t.id_token.split(".")[1], "base64url").toString()).email : null;
+  return { ...t, email: email as string | null };
+}
+
+async function accessTokenFor(userId: string) {
+  const { data } = await createServiceClient().from("calendar_connections").select("refresh_token_encrypted").eq("user_id", userId).maybeSingle();
+  if (!data) throw new Error("Google Calendar is not connected");
+  return (await token({ refresh_token: decrypt(data.refresh_token_encrypted), grant_type: "refresh_token" })).access_token;
+}
+
+export async function disconnect(userId: string) {
+  const svc = createServiceClient();
+  const { data } = await svc.from("calendar_connections").select("refresh_token_encrypted").eq("user_id", userId).maybeSingle();
+  if (data) {
+    await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(decrypt(data.refresh_token_encrypted))}`, { method: "POST" }).catch(() => {});
+    await svc.from("calendar_connections").delete().eq("user_id", userId);
+  }
+}
+
+/** Next events on the connected calendar (used to show the connection works). */
+export async function upcomingEvents(userId: string, max = 5) {
+  const at = await accessTokenFor(userId);
+  const p = new URLSearchParams({ timeMin: new Date().toISOString(), maxResults: String(max), singleEvents: "true", orderBy: "startTime" });
+  const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${p}`, { headers: { authorization: `Bearer ${at}` } });
+  if (!res.ok) throw new Error(`Google Calendar error ${res.status}`);
+  const json = await res.json();
+  return (json.items ?? []).map((e: { id: string; summary?: string; start?: { dateTime?: string; date?: string } }) => ({
+    id: e.id, summary: e.summary ?? "(no title)", start: e.start?.dateTime ?? e.start?.date ?? "",
+  })) as { id: string; summary: string; start: string }[];
+}
+
+/** Creates a calendar event with a Google Meet link and emails the attendees. Used by booking. */
+export async function createMeetEvent(userId: string, ev: { summary: string; description?: string; start: string; end: string; attendees: string[] }) {
+  const at = await accessTokenFor(userId);
+  const res = await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events?conferenceDataVersion=1&sendUpdates=all", {
+    method: "POST",
+    headers: { authorization: `Bearer ${at}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      summary: ev.summary,
+      description: ev.description,
+      start: { dateTime: ev.start, timeZone: "Asia/Kolkata" },
+      end: { dateTime: ev.end, timeZone: "Asia/Kolkata" },
+      attendees: ev.attendees.map((email) => ({ email })),
+      conferenceData: { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } } },
+      reminders: { useDefault: false, overrides: [{ method: "email", minutes: 1440 }, { method: "popup", minutes: 60 }] },
+    }),
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error?.message ?? "Could not create the calendar event");
+  return { eventId: json.id as string, meetUrl: (json.hangoutLink ?? null) as string | null };
+}

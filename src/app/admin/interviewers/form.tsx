@@ -13,7 +13,7 @@ export function InterviewerForm({ iv = {}, programs, selectedPrograms = [] }: {
 }) {
   const has = (arr: string[] | undefined, v: string) => (arr ?? []).includes(v);
   return (
-    <form action={saveInterviewer} className="panel" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <form action={saveInterviewer} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {iv.id && <input type="hidden" name="id" value={iv.id} />}
       <div className="grid">
         <label>Full name *<input name="full_name" required defaultValue={iv.full_name} /></label>

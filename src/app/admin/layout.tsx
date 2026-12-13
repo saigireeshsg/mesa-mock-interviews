@@ -1,23 +1,35 @@
 import Link from "next/link";
+import { Wordmark } from "@/components/brand";
 import { requireAdmin } from "@/lib/auth";
 import { signOut } from "@/app/login/actions";
+import { Nav } from "./nav";
+
+const initials = (s: string) => s.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { user, name } = await requireAdmin();
+  const { supabase, user, name, role } = await requireAdmin();
+  const { count } = await supabase.from("access_requests").select("id", { count: "exact", head: true }).eq("status", "pending");
+  const display = name ?? user.email!.split("@")[0];
   return (
     <div className="shell">
-      <nav className="side">
-        <div className="brand">Mesa Placements</div>
-        <Link href="/admin/interviewers">Interviewers</Link>
-        <span className="soon">Programs &amp; cohorts</span>
-        <span className="soon">Students</span>
-        <span className="soon">Sessions</span>
-        <span className="soon">Payouts</span>
-        <form action={signOut}>
-          <div style={{ fontSize: 12, opacity: 0.75, marginBottom: 6 }}>{name ?? user.email}</div>
-          <button className="btn ghost small" style={{ color: "#fff", borderColor: "rgba(255,255,255,.3)" }}>Sign out</button>
-        </form>
-      </nav>
+      <aside className="side">
+        <Link href="/" style={{ textDecoration: "none" }}><Wordmark /></Link>
+        <Nav pending={count ?? 0} />
+        <details className="profile">
+          <summary>
+            <span className="avatar">{initials(display)}</span>
+            <span className="who">
+              <div style={{ fontWeight: 600 }}>{display}</div>
+              <div className="muted" style={{ fontSize: 12 }}>{user.email}</div>
+            </span>
+          </summary>
+          <div className="menu">
+            <span className="muted" style={{ fontSize: 12, padding: "2px 10px" }}>Role: {role === "admin" ? "Placement admin" : role}</span>
+            <Link href="/admin/settings">Profile &amp; calendar</Link>
+            <form action={signOut}><button type="submit" style={{ width: "100%" }}>Sign out</button></form>
+          </div>
+        </details>
+      </aside>
       <main className="main">{children}</main>
     </div>
   );

@@ -8,9 +8,9 @@ export default async function NewInterviewer({ searchParams }: { searchParams: P
   const { data: programs } = await supabase.from("programs").select("id, code, name").order("code");
   return (
     <>
-      <div className="head"><div><Link href="/admin/interviewers">← Interviewers</Link><h1>Add interviewer</h1></div></div>
+      <div className="head"><div><Link className="crumb" href="/admin/interviewers">← Interviewers</Link><h1>Add interviewer</h1></div></div>
       {sp.error && <div className="alert err">{sp.error}</div>}
-      <InterviewerForm programs={programs ?? []} />
+      <div className="panel"><InterviewerForm programs={programs ?? []} /></div>
     </>
   );
 }

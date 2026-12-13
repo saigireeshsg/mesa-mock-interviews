@@ -3,11 +3,15 @@ import { createClient } from "@supabase/supabase-js";
 import { env } from "@/lib/env";
 
 /**
- * Secret-key client. Bypasses RLS, so it is used for exactly one thing: sending auth invites.
- * Never use it to read or write application data.
+ * Secret-key client. Bypasses RLS, so keep it to: auth invites, the staff-invite lookup at sign-in,
+ * and calendar token storage (a table no API role can read). Never use it for app data an admin edits.
  */
-export function createAuthAdmin() {
+export function createServiceClient() {
   return createClient(env.supabaseUrl(), env.secretKey(), {
     auth: { autoRefreshToken: false, persistSession: false },
-  }).auth.admin;
+  });
+}
+
+export function createAuthAdmin() {
+  return createServiceClient().auth.admin;
 }
