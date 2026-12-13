@@ -82,3 +82,9 @@ Seed logins (magic link, see Inbucket at http://127.0.0.1:54324): `admin@mesa.te
 - UI screens (next milestone).
 - Google Calendar invites + Meet links and 24h/1h reminders (R16, R17, R22): needs a Google Workspace service account from Mesa; `sessions.calendar_event_id` and `meeting_url` are ready for it.
 - Conflict-of-interest flag (needs "who is hiring from this cohort" data, which Superset holds).
+
+## Hosted
+
+Supabase project `mesa-mock-interviews` (ref `desvxxegpmxfrzrudmwl`, Mumbai ap-south-1), API `https://desvxxegpmxfrzrudmwl.supabase.co`. All migrations in `supabase/migrations` are applied with matching versions; no seed data (the seed is for local dev only). Remaining security-advisor warnings are the 8 intentional `SECURITY DEFINER` RPCs, each of which checks the caller's role first.
+
+Before inviting real users: set Auth > URL Configuration (site URL + `/auth/callback`), turn off "Allow new users to sign up", and create the first admin (sign in once, then `update public.profiles set role = 'admin'` or insert the profile row).
