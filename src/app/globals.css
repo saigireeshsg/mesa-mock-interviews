@@ -316,8 +316,69 @@ details.section > div { padding: 0 18px 18px; }
 
 /* company and college logos */
 .org-logo { position: relative; display: inline-grid; place-items: center; flex: none; border-radius: 6px; background: var(--chip); color: var(--ink-2); font-weight: 600; overflow: hidden; border: 1px solid var(--line); }
-.org-logo i { position: absolute; inset: 0; background: #fff center / contain no-repeat; }
+.org-logo img { width: 100%; height: 100%; object-fit: contain; background: #fff; display: block; }
 .org-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .org-list li { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .org-list li > span { display: flex; flex-direction: column; } .org-name { font-weight: 500; color: var(--ink); }
 .org-current { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+
+/* week calendar */
+.head .row { gap: 6px; }
+.cal-range { font-weight: 600; font-size: 14px; min-width: 132px; text-align: center; }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 12px; font-size: 13px; font-weight: 500; }
+.cal-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.lgd { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.lgd.open { background: var(--panel); border: 1px solid var(--line-2); } .lgd.booked { background: var(--ink); }
+.lgd.withdrawn { background: repeating-linear-gradient(135deg, #e7e3d9 0 3px, #f6f4ef 3px 6px); border: 1px solid var(--line); }
+.cal { --axis: 56px; position: relative; }
+.cal.busy { cursor: progress; }
+.cal > .alert { margin: 12px; }
+.cal-head { display: grid; grid-template-columns: var(--axis) repeat(7, 1fr); border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 2; }
+.cal-dh { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px 8px; border-left: 1px solid var(--line); }
+.cal-dow { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.cal-num { font-size: 20px; font-weight: 600; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; }
+.cal-dh.today .cal-num { background: var(--ink); color: #fff; }
+.cal-block { border: 0; background: none; font-size: 11px; color: var(--muted); cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+.cal-block:hover { background: var(--chip); color: var(--ink); }
+.cal-body { display: grid; grid-template-columns: var(--axis) repeat(7, 1fr); position: relative; }
+.cal-axis { position: relative; }
+.cal-axis span { position: absolute; right: 8px; transform: translateY(-50%); font-size: 11px; color: var(--muted); }
+.cal-axis span:first-child { transform: none; }
+.cal-col { position: relative; border-left: 1px solid var(--line); }
+.cal-col.past { background: #fbfaf7; }
+.cal-col.blocked { background: repeating-linear-gradient(135deg, #f3f1ec 0 6px, #faf9f6 6px 12px); }
+.cal-blocked-label { position: absolute; top: 8px; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--muted); font-weight: 600; }
+.cal-line { position: absolute; left: 0; right: 0; border-top: 1px solid #f1eee7; }
+.cal-slot { position: absolute; left: 4px; right: 4px; border-radius: 8px; display: flex; align-items: center; gap: 6px; padding: 0 8px; font: inherit; font-size: 12px; font-weight: 600; text-align: left; overflow: hidden; text-decoration: none; transition: background .12s, border-color .12s; }
+button.cal-slot { cursor: pointer; }
+.cal-slot.open { background: #fff; border: 1px solid var(--line-2); color: var(--ink); box-shadow: 0 1px 0 rgba(0,0,0,.03); }
+.cal-slot.open:hover { border-color: var(--ink); }
+.cal-slot.open:hover::after { content: "Strike off"; margin-left: auto; font-size: 11px; font-weight: 500; color: var(--warn); }
+.cal-slot.withdrawn { background: repeating-linear-gradient(135deg, #ece9e1 0 4px, #f6f4ef 4px 8px); border: 1px dashed var(--line-2); color: var(--muted); }
+.cal-slot.withdrawn span { text-decoration: line-through; }
+.cal-slot.withdrawn:hover::after { content: "Reopen"; margin-left: auto; font-size: 11px; font-weight: 500; color: var(--ink); }
+.cal-slot.past { opacity: .45; cursor: default; }
+.cal-slot.past:hover::after { content: none; }
+.cal-slot.booked { background: var(--ink); color: #fff; border: 1px solid var(--ink); }
+.cal-slot.booked .av { background: var(--hi); }
+.cal-who { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.cal-who b, .cal-who small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-who small { font-weight: 400; opacity: .7; font-size: 11px; }
+.settings-fold summary { list-style: none; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+.settings-fold summary::-webkit-details-marker { display: none; }
+.settings-fold[open] summary .btn { visibility: hidden; }
+@media (max-width: 900px) { .cal { overflow-x: auto; } .cal-head, .cal-body { min-width: 760px; } }
+
+/* interviewer profile preview */
+.pv-hero { display: flex; gap: 20px; align-items: center; }
+.pv-id h2 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+.pv-id .org-current { margin: 0; }
+.pv-headline { margin: 10px 0 0; font-size: 15px; color: var(--ink); max-width: 640px; }
+.pv-chips { margin-top: 12px; } .pv-chips a.chip { text-decoration: none; color: var(--ink); }
+.pv-grid { display: grid; grid-template-columns: 1fr 340px; gap: 16px; align-items: start; }
+.pv-grid > .panel { margin-bottom: 0; }
+.pv-h { font-size: 12px; color: var(--muted); font-weight: 600; margin: 18px 0 8px; } .pv-h:first-child { margin-top: 0; }
+.pv-p { margin: 0; line-height: 1.6; font-size: 14px; max-width: 680px; }
+.pv-hl { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.pv-hl li { display: flex; gap: 10px; } .pv-hl li::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--hi); border: 1px solid #a3c95f; margin-top: 6px; flex: none; }
+@media (max-width: 900px) { .pv-grid { grid-template-columns: 1fr; } .pv-hero { flex-direction: column; align-items: flex-start; } }

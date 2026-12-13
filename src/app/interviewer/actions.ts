@@ -85,3 +85,20 @@ export async function disconnectCalendar() {
   await disconnect(user.id);
   go("/interviewer", { ok: "calendar_disconnected" });
 }
+
+/** Calendar taps: no redirect, the client refreshes in place. */
+export async function setSlotOpen(slot: string, open: boolean): Promise<string | null> {
+  const { supabase } = await requireInterviewer();
+  const { error } = await supabase.rpc(open ? "interviewer_restore_slot" : "interviewer_withdraw_slot", { p_slot: slot });
+  revalidatePath(AV);
+  return error ? sentence(error.message) : null;
+}
+
+export async function setDayBlocked(day: string, blocked: boolean): Promise<string | null> {
+  const { supabase } = await requireInterviewer();
+  const { error } = blocked
+    ? await supabase.rpc("interviewer_set_override", { p_date: day, p_blocked: true, p_ranges: [] })
+    : await supabase.rpc("interviewer_clear_override", { p_date: day });
+  revalidatePath(AV);
+  return error ? sentence(error.message) : null;
+}

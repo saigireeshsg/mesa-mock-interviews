@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(18);
 
 create function pg_temp.login(p uuid) returns void language plpgsql as $$
 begin
@@ -48,6 +48,7 @@ select is((select count(*)::int from public.availability_slots
            where interviewer_id = '40000000-0000-0000-0000-000000000001' and status = 'open' and starts_at = (select starts_at from pick)),
           0, 'a removed time stays removed after saving again');
 select lives_ok($$ select public.interviewer_restore_slot((select id from pick)) $$, 'a removed time can be reopened');
+select ok(jsonb_array_length(public.interviewer_week(pg_temp.d(0), 14)->'slots') > 0, 'week view lists slots');
 select ok((public.interviewer_dashboard()->>'open_slots')::int > 0 and public.interviewer_dashboard() ? 'month_done', 'dashboard shows counts');
 select throws_ok($$ select public.interviewer_update_profile('{"full_name":"Asha","phone":"1","designation":"x","organisation":"y","linkedin_url":"nope"}') $$,
                  '22023', null, 'profile edits are validated');
