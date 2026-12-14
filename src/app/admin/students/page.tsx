@@ -60,20 +60,22 @@ export default async function Students({ searchParams }: { searchParams: Promise
       </form>
       <div className="panel" style={{ padding: 0, overflowX: "auto" }}>
         <table>
-          <thead><tr><th>Student</th><th>Cohort</th><th>Aiming for</th><th>Mocks used</th><th>Verdict trend</th><th>Next or last</th><th>Set up</th></tr></thead>
+          <thead><tr><th>Student</th><th>Where they are</th><th>Mocks</th><th>Next</th></tr></thead>
           <tbody>
-            {rows.map((s) => (
-              <tr key={s.id}>
-                <td><b>{s.full_name}</b><div className="hint">{s.roll_no}</div></td>
-                <td>{s.cohort}</td>
-                <td>{s.roles.slice(0, 2).join(", ") || <span className="muted">Not set</span>}</td>
-                <td><span className="qbar" title={`${s.used} of ${s.quota}`}>{Array.from({ length: Math.min(s.quota, 12) }, (_, i) => <i key={i} className={i < s.used ? "on" : ""} />)}</span> <span className="hint">{s.used}/{s.quota}</span></td>
-                <td>{s.verdicts.length ? <span className="vdots">{s.verdicts.slice(-6).map((v, i) => <i key={i} className={v} title={VERDICT[v]} />)}</span> : <span className="muted">No feedback yet</span>}</td>
-                <td>{s.upcoming ? <span className="badge scheduled">{fmtDay(s.upcoming)}</span> : <span className={idle(s) ? "badge not_ready" : "hint"}>{s.last_at ? `Last ${ago(s.last_at)}` : "No mock yet"}</span>}</td>
-                <td className="hint">{s.signed_in ? "Signed in" : "Never signed in"}{s.resume ? " · resume" : " · no resume"}</td>
-              </tr>
-            ))}
-            {!rows.length && <tr><td colSpan={7} className="empty">No students match.</td></tr>}
+            {rows.map((s) => {
+              // One stage per student: the first funnel step they have not reached, so the table reads as a to-do list.
+              const gap = STAGES.find(([, , ok]) => !ok(s));
+              return (
+                <tr key={s.id}>
+                  <td><b>{s.full_name}</b><div className="hint">{s.cohort}{s.roles.length ? ` · ${s.roles.slice(0, 2).join(", ")}` : ""}</div></td>
+                  <td>{gap ? <span className={`badge ${gap[0] === "ready" ? "almost" : "not_ready"}`}>{gap[0] === "ready" ? "Practising" : `Needs: ${gap[1].toLowerCase()}`}</span> : <span className="badge ready">Ready</span>}
+                    {s.verdicts.length > 0 && <span className="vdots" style={{ marginLeft: 8 }}>{s.verdicts.slice(-5).map((v, i) => <i key={i} className={v} title={VERDICT[v]} />)}</span>}</td>
+                  <td>{s.used} of {s.quota}</td>
+                  <td>{s.upcoming ? <span className="badge scheduled">{fmtDay(s.upcoming)}</span> : <span className={idle(s) ? "badge not_ready" : "hint"}>{s.last_at ? `Last ${ago(s.last_at)}` : "No mock yet"}</span>}</td>
+                </tr>
+              );
+            })}
+            {!rows.length && <tr><td colSpan={4} className="empty">No students match.</td></tr>}
           </tbody>
         </table>
       </div>

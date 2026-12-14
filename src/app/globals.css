@@ -1031,3 +1031,29 @@ audio.rec { width: 100%; margin-top: 10px; }
 .ds-m { position: absolute; top: -8px; height: 16px; border-radius: 4px; }
 .ds-m.done, .ds-k.done { background: #9ccfae; } .ds-m.live, .ds-k.live { background: #2e8b57; } .ds-m.next, .ds-k.next { background: #6b5bff; } .ds-m.warn, .ds-k.warn { background: #e08a00; }
 .ds-k { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin: 0 4px 0 10px; vertical-align: middle; }
+
+/* Simpler data: answer first, numbers folded */
+.calls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+.calls.one { grid-template-columns: 1fr; }
+@media (max-width: 860px) { .calls { grid-template-columns: 1fr; } }
+.call { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line, #e6e6ea); background: #fff; text-decoration: none; color: inherit; }
+.call.warn { border-color: #f0c24b; background: #fffaf0; }
+.call.ok { border-color: #bfe3cc; background: #f4fbf6; }
+.call-k { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #888; font-weight: 700; }
+.call b { font-size: 17px; }
+.call span:last-child { font-size: 14px; color: #555; line-height: 1.4; }
+.numbers { margin: 18px 0; }
+.numbers > summary { cursor: pointer; padding: 12px 16px; border-radius: 12px; background: #f5f5f7; margin-bottom: 12px; list-style: none; }
+.numbers > summary::-webkit-details-marker { display: none; }
+.numbers[open] > summary { background: #ececf0; }
+.pulse p { font-size: 17px; margin: 0 0 12px; line-height: 1.5; }
+.pulse .up { color: #2e8b57; font-weight: 600; } .pulse .down { color: #c0392b; font-weight: 600; }
+.chain { list-style: none; padding: 0; margin: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+.chain li { display: flex; flex-direction: column; padding: 8px 12px; border-radius: 10px; background: #f5f5f7; min-width: 120px; position: relative; }
+.chain li:not(:last-child)::after { content: "→"; position: absolute; right: -10px; top: 16px; color: #aaa; }
+.chain li b { font-size: 18px; } .chain li span { font-size: 12px; color: #666; }
+.chain li.weak { background: #fff1d6; box-shadow: inset 0 0 0 1px #f0c24b; }
+.allclear { color: #2e8b57; margin: 0 0 12px; }
+.filters-fold { margin-bottom: 12px; }
+.filters-fold > summary { list-style: none; display: inline-block; margin-bottom: 8px; cursor: pointer; }
+.filters-fold > summary::-webkit-details-marker { display: none; }

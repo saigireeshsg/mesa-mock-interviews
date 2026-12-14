@@ -90,6 +90,8 @@ export default async function Interviewers({ searchParams }: { searchParams: Pro
         );
       })()}
 
+      <details className="filters-fold" open={filtered}>
+      <summary className="btn secondary sm">Filter{filtered ? " (on)" : ""}</summary>
       <form className="panel filters" method="get">
         {tab !== "all" && <input type="hidden" name="tab" value={tab} />}
         <label>Search<input name="q" defaultValue={sp.q} placeholder="Name, company, email" /></label>
@@ -106,6 +108,7 @@ export default async function Interviewers({ searchParams }: { searchParams: Pro
           {filtered && <Link className="btn secondary" href={`/admin/interviewers${tab !== "all" ? `?tab=${tab}` : ""}`}>Clear</Link>}
         </div>
       </form>
+      </details>
 
       <Tabs base={`/admin/interviewers${keep ? `?${keep}` : ""}`} current={tab}
         items={[["all", "All", count("all")], ["active", "Active", count("active")], ["onboarding", "Onboarding", count("onboarding")], ["paused", "Paused", count("paused")]]} />

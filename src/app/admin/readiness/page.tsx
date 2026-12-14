@@ -85,6 +85,24 @@ export default async function Readiness() {
       <JobHeader crumb="Readiness" job={stuck ? `${stuck} student${stuck === 1 ? " needs" : "s need"} the team this week` : "Every student is moving on their own"}
         done={moving} total={students.length} unit="students practising, ready or placed" />
 
+      <div className="calls">
+        <a href="#risk" className={`call${stuck ? " warn" : " ok"}`}>
+          <span className="call-k">Act on students</span>
+          <b>{stuck ? `${stuck} need the team` : "No one is stuck"}</b>
+          <span>{by("risk").length ? `${by("risk").length} have a real interview soon and no mock. Start there.` : by("waiting").length ? `${by("waiting").length} are waiting on interviewer feedback.` : stuck ? "Nudge the stalled and not-started ones below." : "Everyone is practising or ready."}</span>
+        </a>
+        <a href="#numbers" className="call">
+          <span className="call-k">Teach</span>
+          <b>{worst ? `${worst.skill} in ${worst.cohort}` : "Not enough scores yet"}</b>
+          <span>{worst ? `Averages ${worst.v} of 4, the weakest anywhere. Run a workshop or book interviewers strong in it.` : "Needs 3 scorecards in a cohort."}</span>
+        </a>
+        <a href="#numbers" className="call">
+          <span className="call-k">Recruit</span>
+          <b>{short ? `${short.fn} interviewers` : "Supply looks fine"}</b>
+          <span>{short ? `${short.students} students want ${short.fn}; ${short.interviewers ? `only ${short.interviewers} interviewer${short.interviewers === 1 ? "" : "s"}` : "no interviewers"}.` : "No domain is short."}{demand.length ? ` ${demand.reduce((a, d) => a + d.students - d.covered, 0)} real interviews in 3 weeks have no mock.` : ""}</span>
+        </a>
+      </div>
+
       <section className="panel">
         <h2 style={{ marginTop: 0 }}>Where every student is</h2>
         <div className="river" role="img" aria-label="Students by state">
@@ -138,6 +156,8 @@ export default async function Readiness() {
         </div>
       </section>
 
+      <details className="numbers" id="numbers">
+        <summary><b>The numbers behind these calls</b> <span className="hint">skills by cohort, mock types, interviewer domains, companies, real interviews</span></summary>
       <section className="panel">
         <h2 style={{ marginTop: 0 }}>{worst ? `${worst.cohort} struggles most with ${worst.skill.toLowerCase()} (${worst.v}/4)` : "Where students struggle"}</h2>
         <p className="hint">Average interviewer score per skill over the last 60 days, out of 4. Red is below 2.3, the level where interviewers say &ldquo;developing&rdquo;. Use it to plan workshops and pick interviewers who teach that skill.</p>
@@ -208,6 +228,7 @@ export default async function Readiness() {
           </ul>
         )}
       </section>
+      </details>
     </>
   );
 }
