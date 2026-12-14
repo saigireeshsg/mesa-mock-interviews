@@ -666,3 +666,16 @@ td a.rowlink { text-decoration: none; font-weight: 600; }
 @media (max-width: 900px) { .brand-pane .life { display: none; } }
 .rail.compact li.lbl::before { width: 10px; background: transparent; } .rail.compact li.lbl span { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
 .panel.mock .nu-prep { color: var(--muted); }
+.bk-steps { display: flex; list-style: none; padding: 0; margin: 0 0 4px; gap: 0; font-size: 12px; color: var(--muted); counter-reset: st; }
+.bk-steps li { display: flex; align-items: center; gap: 6px; counter-increment: st; }
+.bk-steps li::before { content: counter(st); width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line-2); display: grid; place-items: center; font-size: 11px; }
+.bk-steps li.d::before { content: "✓"; background: var(--ink); color: #fff; border-color: var(--ink); }
+.bk-steps li.n { color: var(--ink); font-weight: 600; } .bk-steps li.n::before { background: var(--hi); border-color: var(--ink); color: var(--ink); }
+.bk-steps li + li { margin-left: 10px; } .bk-steps li + li::after { content: none; }
+.bk-me { border: 1px solid var(--line); border-radius: var(--r-card); padding: 14px 16px 16px; margin: 0; display: grid; gap: 12px; background: #fcfbf8; }
+.bk-me legend { font-weight: 600; font-size: 14px; padding: 0 6px; color: var(--ink); }
+.bk-me input[readonly] { background: var(--chip); color: var(--ink-2); }
+.bk-file { font-size: 13px; color: var(--ok); font-weight: 500; } .bk-file.warn { color: #92400e; }
+.bk-done { text-align: left; }
+.bk-tick { width: 48px; height: 48px; border-radius: 50%; background: var(--hi); border: 1.5px solid var(--ink); display: grid; place-items: center; font-size: 22px; margin-top: 18px; }
+.bk-sumlist { margin: 16px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: 14px; }

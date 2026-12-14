@@ -25,7 +25,7 @@ export async function bookingTitle(slug: string) {
   return { title: data ? `Book a mock with ${(data as Page).full_name} · Mesa` : "Mesa Mock Interviews" };
 }
 
-export type BookSp = { slot?: string; booked?: string; error?: string; move?: string };
+export type BookSp = { slot?: string; booked?: string; error?: string; move?: string; done?: string };
 type Moving = { id: string; scheduled_at: string; format: string };
 
 /** The Calendly-style page. Public at /book/<slug>; students see it inside their portal, where it can also move a booked mock. */
@@ -47,6 +47,21 @@ export async function BookingView({ slug, sp, inPortal = false, moving }: { slug
   }
   const picked = slots.find((s) => s.id === sp.slot);
   const fmt = (k: string) => FORMATS.find(([v]) => v === k)?.[1] ?? k.replace(/_/g, " ");
+
+  // The student's own details for the "check your details" step.
+  type Me = { id: string; full_name: string; email: string; linkedin_url: string | null; career_profiles: { resume_path: string | null; target_roles: string[] } | { resume_path: string | null; target_roles: string[] }[] | null };
+  let me: Me | null = null;
+  if (student && (picked || sp.done)) {
+    const { user } = await getSessionUser();
+    const { data: m } = await supabase.from("students").select("id, full_name, email, linkedin_url, career_profiles(resume_path, target_roles)").eq("user_id", user!.id).maybeSingle();
+    me = m as Me | null;
+  }
+  const career = me ? (Array.isArray(me.career_profiles) ? me.career_profiles[0] : me.career_profiles) : null;
+  let done: { scheduled_at: string; duration_min: number; meeting_url: string | null; format: string; student_focus: string | null } | null = null;
+  if (student && sp.done) {
+    const { data: d } = await supabase.from("sessions").select("scheduled_at, duration_min, meeting_url, format, student_focus").eq("id", sp.done).maybeSingle();
+    done = d;
+  }
 
   let students: { id: string; full_name: string; roll_no: string }[] = [];
   if (admin && picked) {
@@ -84,7 +99,21 @@ export async function BookingView({ slug, sp, inPortal = false, moving }: { slug
             <div className="alert ok">Booked. {sp.booked === "meet" ? "A calendar invite with the Google Meet link has gone to both of you." : "It shows on the interviewer's home page. Add the Meet link once Google Calendar is connected."}</div>
           )}
           {sp.error && <div className="alert err">{sp.error}</div>}
-          {picked ? (
+          {done ? (
+            <div className="bk-done">
+              <ol className="bk-steps"><li className="d">Time</li><li className="d">Your details</li><li className="n">Done</li></ol>
+              <div className="bk-tick">✓</div>
+              <h2 style={{ margin: "8px 0 4px" }}>You&apos;re booked</h2>
+              <p className="muted" style={{ margin: 0 }}>{fmt(done.format)} with {p.full_name} · {fmtDay(done.scheduled_at)}, {fmtTime(done.scheduled_at)} IST · {done.duration_min} min</p>
+              <ul className="bk-sumlist">
+                <li>{done.meeting_url ? <>Google Meet: <a href={done.meeting_url} target="_blank" rel="noreferrer">{done.meeting_url.replace("https://", "")}</a></> : "The Meet link will follow on the calendar invite."}</li>
+                <li>Calendar invite emailed to you{me ? ` (${me.email})` : ""} and {p.full_name.split(" ")[0]}. It is blocked on both calendars.</li>
+                <li>{career?.resume_path ? "Your resume is attached for them to prep." : "No resume attached. Add one in your profile before the call."}</li>
+                <li>Mesa Notetaker joins on its own, so you get notes after the call.</li>
+              </ul>
+              <div className="row" style={{ marginTop: 16 }}><Link className="btn" href="/student/mocks">See my mocks</Link><Link className="btn ghost" href="/student">Home</Link></div>
+            </div>
+          ) : picked ? (
             <div className="bk-confirm2">
               <Link className="back" href={base} scroll={false}>← Pick another time</Link>
               <div className="bk-sum" style={{ marginTop: 14 }}>
@@ -121,20 +150,33 @@ export async function BookingView({ slug, sp, inPortal = false, moving }: { slug
                 <form action={bookAsStudent} className="bk-form">
                   <input type="hidden" name="slug" value={slug} />
                   <input type="hidden" name="slot" value={picked.id} />
-                  <label>Round
+                  <ol className="bk-steps"><li className="d">Time</li><li className="n">Your details</li><li>Done</li></ol>
+                  <fieldset className="bk-me">
+                    <legend>Check your details</legend>
+                    <div className="row2">
+                      <label><span>Name</span><input value={me?.full_name ?? ""} readOnly /></label>
+                      <label><span>Email <span className="hint">(invite goes here)</span></span><input value={me?.email ?? ""} readOnly /></label>
+                    </div>
+                    <label><span>LinkedIn</span><input name="linkedin" type="url" defaultValue={me?.linkedin_url ?? ""} placeholder="https://linkedin.com/in/…" /></label>
+                    <label><span>Resume <span className="hint">(attached to the invite)</span></span>
+                      {career?.resume_path ? <span className="bk-file">✓ resume.pdf is attached <span className="hint">· upload a new PDF below to replace it</span></span> : <span className="bk-file warn">No resume yet. Add one so {p.full_name.split(" ")[0]} can prep.</span>}
+                      <input name="resume" type="file" accept="application/pdf" className="file" />
+                    </label>
+                    {career?.target_roles?.length ? <p className="hint" style={{ margin: 0 }}>Aiming for {career.target_roles.join(", ")}. <Link href="/student/profile">Change</Link></p> : null}
+                  </fieldset>
+                  <label><span>Round</span>
                     <select name="format" required defaultValue={p.formats[0] ?? ""}>
                       {p.formats.map((f) => <option key={f} value={f}>{fmt(f)}</option>)}
                     </select>
                   </label>
-                  <label>What should {p.full_name.split(" ")[0]} push you on?
+                  <label><span>What should {p.full_name.split(" ")[0]} push you on?</span>
                     <input name="focus" maxLength={500} placeholder="e.g. structuring a product case, my 'why PM' story" />
                   </label>
-                  <label>Questions for them <span className="hint">(optional)</span>
+                  <label><span>Questions for them <span className="hint">(optional)</span></span>
                     <textarea name="questions" rows={3} maxLength={1500} placeholder="Anything you want to ask about the role or how they hire" />
                   </label>
-                  <p className="hint" style={{ margin: 0 }}>Your profile and resume go to the interviewer with the invite. <Link href="/student/profile">Check them</Link></p>
                   <button className="btn" style={{ justifyContent: "center", height: 48 }}>Confirm booking</button>
-                  <p className="hint" style={{ margin: 0 }}>This uses one of your mocks for the term. Cancel at least 12 hours before so it does not count as a late cancel.</p>
+                  <p className="hint" style={{ margin: 0 }}>This blocks the time on both calendars and emails the invite with the Meet link to you and {p.full_name.split(" ")[0]}. It uses one of your mocks; cancel or move it at least 12 hours before so it does not count as a late cancel.</p>
                 </form>
               ) : (
                 <p className="muted" style={{ margin: 0 }}>Sign in as a student to book this time. <Link href={`/?role=student&next=/student/book/${slug}`}>Sign in</Link></p>

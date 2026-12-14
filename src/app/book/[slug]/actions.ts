@@ -75,24 +75,35 @@ export async function bookSlot(f: FormData) {
   back({ booked: meet ? "meet" : "1" });
 }
 
-/** A student books themselves. Quota, clashes and the interviewer's monthly cap are checked in the database. */
+/** A student books themselves: optional resume/LinkedIn refresh, then the booking. Quota, clashes and caps are checked in the database. */
 export async function bookAsStudent(f: FormData) {
   const { supabase, user } = await requireStudent();
-  const slug = str(f, "slug");
-  const { data: me } = await supabase.from("students").select("id").eq("user_id", user.id).single();
-  const { data: session, error } = await supabase.rpc("book_session", {
-    p_slot: str(f, "slot"), p_student: me?.id, p_format: str(f, "format"),
-  });
-  if (error || !session) redirect(`/student/book/${slug}?${new URLSearchParams({ error: sentence(error?.message ?? "Could not book") })}`);
+  const slug = str(f, "slug"), slot = str(f, "slot");
+  const fail = (m: string) => redirect(`/student/book/${slug}?${new URLSearchParams({ slot, error: sentence(m) })}`);
+  const { data: me } = await supabase.from("students").select("id, linkedin_url").eq("user_id", user.id).single();
+  if (!me) fail("We could not find your student record");
+  const file = f.get("resume");
+  if (file instanceof File && file.size > 0) {
+    if (file.type !== "application/pdf") fail("Resume must be a PDF");
+    if (file.size > 5 * 1024 * 1024) fail("Resume must be under 5 MB");
+    const path = `${me!.id}/resume.pdf`;
+    const { error } = await supabase.storage.from("resumes").upload(path, file as File, { upsert: true, contentType: "application/pdf" });
+    if (error) fail(error.message);
+    await supabase.from("career_profiles").upsert({ student_id: me!.id, resume_path: path });
+  }
+  const linkedin = str(f, "linkedin");
+  if (linkedin && linkedin !== me!.linkedin_url) await supabase.from("students").update({ linkedin_url: linkedin }).eq("id", me!.id);
+  const { data: session, error } = await supabase.rpc("book_session", { p_slot: slot, p_student: me!.id, p_format: str(f, "format") });
+  if (error || !session) fail(error?.message ?? "Could not book");
   const booked = session as Booked;
   const focus = str(f, "focus"), questions = str(f, "questions");
   if (focus || questions) {
     await supabase.rpc("set_session_prep", { p_session: booked.id, p_focus: focus, p_questions: questions });
     booked.student_focus = focus || null;
   }
-  const meet = await attachMeet(booked);
+  await attachMeet(booked);
   revalidatePath("/student", "layout");
-  redirect(`/student/mocks?ok=${encodeURIComponent(meet ? "Booked. The invite with the Meet link is in your calendar." : "Booked. The Meet link will follow on your calendar invite.")}`);
+  redirect(`/student/book/${slug}?done=${booked.id}`);
 }
 
 /** A student moves a booked mock to another open time with the same interviewer (free if 12+ hours ahead). */
