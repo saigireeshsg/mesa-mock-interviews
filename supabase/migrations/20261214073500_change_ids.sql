@@ -1,4 +1,4 @@
--- Each connector call gets its own change id, even when several run in one transaction (agents, tests).
+-- Each connector call gets its own change id, and undo tags only its own rows, even when several run in one transaction (agents, tests).
 -- Ids from the sequence start at 1e12 so they never meet a txid.
 create sequence public.audit_change_seq start 1000000000000;
 alter table public.audit_log alter column change_id set default coalesce(nullif(current_setting('app.change_id', true), '')::bigint, txid_current());
@@ -79,6 +79,7 @@ begin
    where a.id = any (v_freed) and a.status = 'booked' and a.starts_at > now()
      and not exists (select 1 from public.sessions x where x.slot_id = a.id and x.status = 'scheduled');
 
+  perform set_config('app.undo_of', '', true);   -- later writes in this transaction are not part of the undo
   return jsonb_build_object('undone', p_change, 'change_id', app.change_id(),
     'deleted_mocks', (select coalesce(jsonb_agg(jsonb_build_object('id', d->>'id', 'calendar_event_id', d->>'calendar_event_id',
         'calendar_owner', d->>'calendar_owner', 'recall_bot_id', d->>'recall_bot_id')), '[]') from jsonb_array_elements(v_deleted) d),
@@ -107,6 +108,7 @@ begin
   perform set_config('request.jwt.claim.sub', p_user::text, true);
   perform set_config('app.source', 'claude', true);
   perform set_config('app.change_id', nextval('public.audit_change_seq')::text, true);
+  perform set_config('app.undo_of', '', true);
 
   select p.oid, p.proretset, p.proargnames, array(select unnest(p.proargtypes::oid[])) into v_oid, v_retset, v_names, v_types
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = p_fn;
