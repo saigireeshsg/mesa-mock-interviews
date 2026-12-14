@@ -3,17 +3,19 @@ import { Wordmark } from "@/components/brand";
 import { requireAdmin } from "@/lib/auth";
 import { signOut } from "@/app/login/actions";
 import { Nav } from "./nav";
+import { setupState } from "@/lib/setup";
 
 const initials = (s: string) => s.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { user, name, role } = await requireAdmin();
+  const { user, name, role, supabase } = await requireAdmin();
+  const setup = await setupState(supabase, user.id).catch(() => undefined);
   const display = name ?? user.email!.split("@")[0];
   return (
     <div className="shell">
       <aside className="side">
         <Link href="/" style={{ textDecoration: "none" }}><Wordmark /></Link>
-        <Nav />
+        <Nav setup={setup && { done: setup.done, total: setup.total }} />
         <details className="profile">
           <summary>
             <span className="avatar">{initials(display)}</span>

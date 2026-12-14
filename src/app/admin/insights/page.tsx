@@ -9,6 +9,12 @@ type L2 = {
   interviewer_no_shows_30d: number; median_hours_to_feedback: number | null; notes_ready_30d: number; held_30d: number; avg_useful: number | null; ready_share: number | null;
 };
 
+const LEVER: Record<string, string> = {
+  "Show rate": "Students miss or late-cancel. Ask them to move a mock instead of cancelling, and check every mock today has a Meet link.",
+  "Feedback in 24h": "Interviewers are slow to send scorecards. Chase the overdue ones on Mocks; the AI-filled scorecard takes them 2 minutes.",
+  "Rated useful": "Students don't find mocks useful. Match interviewers to their target role and make sure students say what to push on when they book.",
+};
+
 export default async function Insights() {
   const { supabase } = await requireAdmin();
   const { data } = await supabase.rpc("admin_insights");
@@ -23,11 +29,12 @@ export default async function Insights() {
 
   return (
     <>
-      <JobHeader crumb="Insights" job={weakest ? `${weakest[0]} is the weakest link right now` : "Not enough mocks yet to see a trend"} />
+      <JobHeader crumb="Insights" job={weakest ? `Fix ${weakest[0].toLowerCase()} first: it's where most mocks stop helping` : "Not enough mocks yet to see a trend"} />
+      {weakest && <div className="calls one"><div className="call warn"><span className="call-k">This week&apos;s one move</span><b>{weakest[0]}: {weakest[1]}%</b><span>{LEVER[weakest[0]]}</span></div></div>}
 
       <section className="panel">
-        <h2>Useful mocks per week</h2>
-        <p className="hint" style={{ marginTop: 0 }}>North star. A mock counts when it was held, feedback came in within 24 hours, and the student rated it 4 or 5 for usefulness.</p>
+        <h2>Mocks that helped, per week</h2>
+        <p className="hint" style={{ marginTop: 0 }}>Counted when the mock happened, feedback came within a day, and the student rated it 4 or 5.</p>
         <div className="bars">
           {weeks.map((w, i) => (
             <div key={w.week} className={`b${i === weeks.length - 1 ? " cur" : ""}`} title={`${w.m.useful} useful of ${w.m.held} held`}>
@@ -38,7 +45,7 @@ export default async function Insights() {
       </section>
 
       <section className="panel">
-        <h2>This week = booked × show rate × feedback in 24h × rated useful</h2>
+        <h2>Where this week&apos;s mocks drop off</h2>
         <div className="tree">
           <div className="node"><div className="v">{cur.booked}</div><div className="l">Booked</div></div>
           <div className="node"><div className="v">{pct(cur.show_rate)}</div><div className="l">Showed up</div></div>
@@ -47,8 +54,9 @@ export default async function Insights() {
         </div>
       </section>
 
+      <details className="numbers">
+        <summary><b>Everything that moves these, last 30 days</b></summary>
       <section className="panel">
-        <h2>What moves those, last 30 days</h2>
         <table>
           <thead><tr><th>Input</th><th>Now</th><th>Moves</th><th>Lever</th></tr></thead>
           <tbody>
@@ -63,6 +71,7 @@ export default async function Insights() {
           </tbody>
         </table>
       </section>
+      </details>
     </>
   );
 }

@@ -69,6 +69,29 @@ export default async function Interviewers({ searchParams }: { searchParams: Pro
         <Link className="btn" href="/admin/interviewers/new">+ Add interviewer</Link>
       </div>
 
+      {(() => {
+        // Supply funnel: where interviewers drop out between being invited and being worth booking.
+        const all = (data ?? []) as Row[];
+        const steps: [string, number, string][] = [
+          ["Invited", all.length, "/admin/interviewers"],
+          ["Filled profile", all.filter((r) => prof.get(r.interviewer_id)?.onboarded_at).length, "/admin/interviewers?tab=onboarding"],
+          ["Active", all.filter((r) => r.status === "active").length, "/admin/interviewers?tab=active"],
+          ["Ran a mock", all.filter((r) => r.sessions_done > 0).length, "/admin/interviewers?tab=active"],
+          ["Rated 4+", all.filter((r) => (r.avg_rating ?? 0) >= 4).length, "/admin/interviewers?tab=active"],
+        ];
+        const cap = all.filter((r) => r.status === "active").reduce((a, r) => a + Math.max(0, r.max_sessions_per_month - r.sessions_this_month), 0);
+        return (
+          <>
+            <div className="funnel">
+              {steps.map(([l, n, href]) => <Link key={l} href={href} className="fn-step"><b>{n}</b><span>{l}</span><i style={{ width: `${all.length ? (n / all.length) * 100 : 0}%` }} /></Link>)}
+            </div>
+            <p className="hint" style={{ marginTop: -6 }}>Active interviewers can still take {cap} more mocks this month. Where students want more interviewers is on <Link href="/admin/readiness">Readiness</Link>.</p>
+          </>
+        );
+      })()}
+
+      <details className="filters-fold" open={filtered}>
+      <summary className="btn secondary sm">Filter{filtered ? " (on)" : ""}</summary>
       <form className="panel filters" method="get">
         {tab !== "all" && <input type="hidden" name="tab" value={tab} />}
         <label>Search<input name="q" defaultValue={sp.q} placeholder="Name, company, email" /></label>
@@ -85,6 +108,7 @@ export default async function Interviewers({ searchParams }: { searchParams: Pro
           {filtered && <Link className="btn secondary" href={`/admin/interviewers${tab !== "all" ? `?tab=${tab}` : ""}`}>Clear</Link>}
         </div>
       </form>
+      </details>
 
       <Tabs base={`/admin/interviewers${keep ? `?${keep}` : ""}`} current={tab}
         items={[["all", "All", count("all")], ["active", "Active", count("active")], ["onboarding", "Onboarding", count("onboarding")], ["paused", "Paused", count("paused")]]} />
