@@ -110,6 +110,12 @@ export const TOOLS: Tool[] = [
     }),
   },
   {
+    name: "who_is_practising", title: "Who is practising",
+    description: "Every active student sorted into practising (a mock held in the window or one booked), stalled (practised before, nothing now) or not started, with mocks held, feedback received, no-shows, last verdict and the fixes they still owe. Totals on top. Stalled students come first.",
+    inputSchema: obj({ days: { type: "integer", minimum: 1, maximum: 90, default: 14, description: "Window for 'practising'" } }),
+    annotations: read, run: (u, a) => rpc(u, "mcp_practice", { p_days: Number(a.days ?? 14) }),
+  },
+  {
     name: "draft_nudge", title: "Draft a nudge email",
     description: "Writes the right reminder for a mock (interviewer: send the scorecard; student: add what you want from it, or rate the mock) with the recipient and a link. Sends nothing: send it with your email tool or open the mailto link.",
     inputSchema: obj({ mock_id: id("Mock id") }, ["mock_id"]), annotations: read,
@@ -187,6 +193,36 @@ export const TOOLS: Tool[] = [
       if (a.dry_run === true) return r;
       const meet = await attachMeet(r.result as Booked, u);
       return undoHint({ ...r, calendar: meet ? "Meet invite sent to both" : "booked; no calendar connected, add the Meet link from the app" });
+    },
+  },
+  {
+    name: "add_interviewer", title: "Add an interviewer",
+    description: "Adds an interviewer from a name and email and returns their personal onboarding link (valid 14 days). They fill in photo, LinkedIn, formats and weekly hours themselves; then approve them with set_interviewer_status 'active'. Share the link by email. Undo with undo_change.",
+    inputSchema: obj({
+      full_name: { type: "string", minLength: 2 }, email: { type: "string", format: "email" },
+      kind: { type: "string", enum: ["expert", "alumni", "founder", "cxo", "coach", "faculty", "staff", "peer", "vendor"], default: "expert" },
+      is_internal: { type: "boolean", default: false }, organisation: { type: "string" }, designation: { type: "string" }, linkedin_url: { type: "string" },
+      dry_run: dry,
+    }, ["full_name", "email"]),
+    annotations: { destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    run: async (u, a) => {
+      const args: Json = { p_full_name: str(a, "full_name"), p_email: str(a, "email"), p_kind: str(a, "kind") || "expert", p_is_internal: a.is_internal === true };
+      for (const k of ["organisation", "designation", "linkedin_url"]) if (str(a, k)) args[`p_${k}`] = str(a, k);
+      const r = await rpc(u, "mcp_add_interviewer", args, a.dry_run === true);
+      const res = (r.result ?? {}) as Json;
+      if (a.dry_run === true || !res.onboarding_token) return r;
+      const { onboarding_token: token, ...rest } = res;
+      return undoHint({ ...r, result: { ...rest, onboarding_link: `${env.siteUrl()}/onboard/${token}` } });
+    },
+  },
+  {
+    name: "send_onboarding_link", title: "New onboarding link",
+    description: "Makes a fresh onboarding link for an existing interviewer (the old one stops working). Share it with them by email.",
+    inputSchema: obj({ interviewer_id: id("Interviewer id") }, ["interviewer_id"]),
+    annotations: { destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    run: async (u, a) => {
+      const token = await rpc(u, "admin_create_onboarding_link", { p_interviewer: str(a, "interviewer_id") }) as unknown as string;
+      return { onboarding_link: `${env.siteUrl()}/onboard/${token}`, valid_days: 14 };
     },
   },
   {

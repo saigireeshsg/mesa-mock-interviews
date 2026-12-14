@@ -11,7 +11,7 @@ export const maxDuration = 60;
 
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const INSTRUCTIONS = `You are helping Mesa's placement team run mock interviews. Times are India time (Asia/Kolkata).
-Start with "today" for the state of things. Use "find" to turn names into ids.
+Start with "today" for the state of things, and "who_is_practising" for which students are active, stalled or not started. Use "find" to turn names into ids. To add an interviewer, "add_interviewer" returns their onboarding link.
 Before any write that touches more than one mock or person, or that cancels, run it with dry_run true, show the admin what would change, and wait for a yes.
 Every write returns a change_id. Tell the admin, so they can say "undo that". "recent_changes" shows what anyone changed (app, Claude, agents); "undo_change" reverses one, and undoing an undo is a redo.
 Never invent ids. Email is not sent from here: "draft_nudge" writes it; send it with the admin's email tool if they ask.`;

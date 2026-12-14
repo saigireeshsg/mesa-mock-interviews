@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(14);
 
 -- the connector's door is server-only
 select ok(not has_function_privilege('authenticated', 'public.mcp_rpc(uuid, text, jsonb, boolean)', 'execute'), 'signed-in users cannot call the connector door');
@@ -41,5 +41,7 @@ select is((select status::text from public.sessions where id = (select v from k 
 select is((select status::text from public.availability_slots where id = '60000000-0000-0000-0000-0000000000f2'), 'open', 'and frees the time it moved to');
 
 select ok((select bool_or((c->>'undone')::boolean) from jsonb_array_elements(pg_temp.claude('mcp_changes', '{"p_limit": 10}')) c), 'history shows which changes were undone');
+select ok(pg_temp.claude('mcp_add_interviewer', '{"p_full_name": "Neha Kapoor", "p_email": "neha@example.com"}')->'result' ? 'onboarding_token', 'adding an interviewer returns an onboarding link');
+select ok((pg_temp.claude('mcp_practice', '{}')->'totals'->>'students')::int > 0, 'who is practising covers active students');
 select * from finish();
 rollback;

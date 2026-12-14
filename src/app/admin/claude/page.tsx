@@ -10,6 +10,8 @@ type Change = {
 
 const ASK = [
   "What needs my attention today?",
+  "Which students are practising, and who has stalled?",
+  "Add Neha Kapoor (neha@swiggy.in, Product lead at Swiggy) as an interviewer and give me her link.",
   "Which interviewers owe feedback? Draft a nudge to each.",
   "Move Aarav's case mock with Asha to her next free time on Thursday.",
   "Cancel every mock with Rohan next week. Show me first.",

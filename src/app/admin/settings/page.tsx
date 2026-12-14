@@ -2,6 +2,8 @@ import { requireAdmin } from "@/lib/auth";
 import { googleConfigured, upcomingEvents } from "@/lib/google";
 import { disconnectCalendar } from "./actions";
 import { CALENDAR_MSG } from "@/lib/calendar-messages";
+import { ClaudeCta } from "@/components/claude-cta";
+import { claudeConnected } from "@/lib/mcp/oauth";
 
 const MSG = CALENDAR_MSG;
 
@@ -20,6 +22,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       <div className="head"><div><div className="crumb">Settings</div><h1>Profile &amp; calendar</h1></div></div>
       {sp.ok && <div className="alert ok">{MSG[sp.ok] ?? sp.ok}</div>}
       {sp.error && <div className="alert err">{MSG[sp.error] ?? sp.error}</div>}
+      <ClaudeCta connected={await claudeConnected(user.id).catch(() => true)} />
 
       <div className="two">
         <div className="panel">

@@ -1,4 +1,4 @@
--- Each connector call gets its own change id, and undo tags only its own rows, even when several run in one transaction (agents, tests).
+-- (1) Each connector call gets its own change id, and undo tags only its own rows, even when several run in one transaction (agents, tests).
 -- Ids from the sequence start at 1e12 so they never meet a txid.
 create sequence public.audit_change_seq start 1000000000000;
 alter table public.audit_log alter column change_id set default coalesce(nullif(current_setting('app.change_id', true), '')::bigint, txid_current());
@@ -89,13 +89,70 @@ begin
 end $$;
 
 
+-- ---------- more for Claude: add an interviewer, see who is practising ----------
+-- Name + email is enough; returns the onboarding token (the app turns it into /onboard/<token>).
+create or replace function public.mcp_add_interviewer(p_full_name text, p_email text, p_kind public.interviewer_kind default 'expert',
+  p_is_internal boolean default false, p_organisation text default null, p_designation text default null, p_linkedin_url text default null)
+returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v public.interviewers; v_token text;
+begin
+  perform app.require_admin();
+  if exists (select 1 from public.interviewers where email = lower(btrim(p_email))) then
+    raise exception 'An interviewer with % already exists. Use find, then send_onboarding_link.', p_email using errcode = '23505';
+  end if;
+  v := public.admin_save_interviewer(null, jsonb_build_object('full_name', p_full_name, 'email', p_email, 'kind', p_kind,
+         'is_internal', p_is_internal, 'organisation', p_organisation, 'designation', p_designation, 'linkedin_url', p_linkedin_url,
+         'functions', '[]'::jsonb, 'formats', '[]'::jsonb, 'levels', '[]'::jsonb, 'sectors', '[]'::jsonb, 'languages', '[]'::jsonb,
+         'modes', '["online"]'::jsonb), '{}');
+  v_token := public.admin_create_onboarding_link(v.id);
+  return jsonb_build_object('interviewer_id', v.id, 'name', v.full_name, 'email', v.email, 'status', v.status, 'onboarding_token', v_token);
+end $$;
+
+-- Who is practising: every active student sorted into a practice state, with the evidence, plus totals.
+create or replace function public.mcp_practice(p_days int default 14) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare d int := least(greatest(coalesce(p_days, 14), 1), 90);
+begin
+  perform app.require_staff();
+  return (with s as (
+    select st.id, st.full_name, c.name as cohort,
+      (select count(*) from public.sessions x where x.student_id = st.id and x.status = 'completed' and x.scheduled_at > now() - make_interval(days => d)) as held_recent,
+      (select count(*) from public.sessions x where x.student_id = st.id and x.status = 'completed') as held_total,
+      (select count(*) from public.sessions x join public.feedback f on f.session_id = x.id where x.student_id = st.id) as with_feedback,
+      (select count(*) from public.sessions x where x.student_id = st.id and x.status = 'no_show_student') as no_shows,
+      (select min(x.scheduled_at) from public.sessions x where x.student_id = st.id and x.status = 'scheduled' and x.scheduled_at > now()) as next_at,
+      (select max(x.scheduled_at) from public.sessions x where x.student_id = st.id and x.status = 'completed') as last_at,
+      (select f.verdict from public.sessions x join public.feedback f on f.session_id = x.id where x.student_id = st.id order by x.scheduled_at desc limit 1) as last_verdict,
+      (select f.top_fixes from public.sessions x join public.feedback f on f.session_id = x.id where x.student_id = st.id order by x.scheduled_at desc limit 1) as open_fixes
+    from public.enrollments e join public.students st on st.id = e.student_id join public.cohorts c on c.id = e.cohort_id
+    where e.status = 'active' and e.placement_status <> 'opted_out'),
+  t as (select s.*, case
+      when held_recent > 0 or next_at is not null then 'practising'
+      when held_total > 0 then 'stalled'
+      else 'not_started' end as state from s)
+  select jsonb_build_object(
+    'window_days', d,
+    'totals', jsonb_build_object('students', count(*), 'practising', count(*) filter (where state = 'practising'),
+       'stalled', count(*) filter (where state = 'stalled'), 'not_started', count(*) filter (where state = 'not_started'),
+       'held_mocks_without_feedback', sum(held_total - with_feedback)),
+    'students', coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', full_name, 'cohort', cohort, 'state', state,
+       'mocks_in_window', held_recent, 'mocks_total', held_total, 'with_feedback', with_feedback, 'no_shows', no_shows,
+       'last_mock', last_at, 'next_mock', next_at, 'last_verdict', last_verdict, 'open_fixes', open_fixes)
+       order by case state when 'stalled' then 0 when 'not_started' then 1 else 2 end, last_at nulls first), '[]'))
+  from t);
+end $$;
+
+revoke all on function public.mcp_add_interviewer(text, text, public.interviewer_kind, boolean, text, text, text), public.mcp_practice(int) from public, anon;
+grant execute on function public.mcp_add_interviewer(text, text, public.interviewer_kind, boolean, text, text, text), public.mcp_practice(int) to authenticated;
+
 create or replace function public.mcp_rpc(p_user uuid, p_fn text, p_args jsonb default '{}', p_dry_run boolean default false)
 returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   c_allowed constant text[] := array['admin_today','admin_insights','admin_mocks','admin_students','interviewer_demand',
-    'mcp_mock','mcp_interviewers','mcp_slots','mcp_find','mcp_changes',
-    'cancel_session','mark_session','reschedule_session','book_session','admin_update_interviewer','mcp_undo'];
+    'mcp_mock','mcp_interviewers','mcp_slots','mcp_find','mcp_changes','mcp_practice',
+    'mcp_add_interviewer','admin_create_onboarding_link','cancel_session','mark_session','reschedule_session','book_session','admin_update_interviewer','mcp_undo'];
   v_oid oid; v_retset boolean; v_names text[]; v_types oid[]; v_list text := ''; v_sql text; v_out jsonb; v_t text; i int;
   v_preview jsonb;
 begin
@@ -124,7 +181,7 @@ begin
 
   if not p_dry_run then
     execute v_sql into v_out using p_args;
-    if p_fn in ('cancel_session','mark_session','reschedule_session','book_session','admin_update_interviewer','mcp_undo') then
+    if p_fn in ('cancel_session','mark_session','reschedule_session','book_session','admin_update_interviewer','mcp_undo','mcp_add_interviewer') then
       return jsonb_build_object('result', v_out, 'change_id', app.change_id());
     end if;
     return v_out;

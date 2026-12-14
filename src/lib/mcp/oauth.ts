@@ -104,3 +104,11 @@ export async function createPersonalToken(userId: string, label: string) {
   if (error) throw new Error(error.message);
   return token;
 }
+
+/** Whether this admin has Claude connected (a live OAuth grant or a personal token). */
+export async function claudeConnected(userId: string) {
+  const { count } = await createServiceClient().from("mcp_tokens").select("token_hash", { count: "exact", head: true })
+    .eq("user_id", userId).in("kind", ["refresh", "personal"]).is("revoked_at", null)
+    .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
+  return (count ?? 0) > 0;
+}
