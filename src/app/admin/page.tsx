@@ -7,7 +7,7 @@ import { JobHeader, Queue, Delta } from "@/components/job";
 import { checkKeys } from "@/lib/health";
 import { ago, type Today } from "./data";
 import { ClaudeCta } from "@/components/claude-cta";
-import { claudeConnected } from "@/lib/mcp/oauth";
+import { setupState } from "@/lib/setup";
 
 export const metadata = { title: "Today · Mock Interview Prep" };
 
@@ -16,7 +16,7 @@ const STATUS: Record<string, string> = { invited: "Link sent, form not filled", 
 export default async function TodayPage() {
   const { supabase, user } = await requireAdmin();
   after(() => syncAllDue().catch(() => {}));
-  const [{ data }, keys, connected] = await Promise.all([supabase.rpc("admin_today"), checkKeys(), claudeConnected(user.id).catch(() => true)]);
+  const [{ data }, keys, su] = await Promise.all([supabase.rpc("admin_today"), checkKeys(), setupState(supabase, user.id)]);
   const t = data as Today;
   const w = t.week, lw = t.last_week;
   const open = t.feedback_overdue.length + t.awaiting.filter((a) => a.status !== "invited").length + t.no_slots.length;
@@ -36,7 +36,14 @@ export default async function TodayPage() {
         <Delta label="Rated useful" v={w.useful_rate} prev={lw.useful_rate} suffix="%" />
       </div>
 
-      <ClaudeCta connected={connected} />
+      {su.done < su.total ? (
+        <Link href="/admin/setup" className="panel setup-nudge">
+          <span><b>Setup {su.done} of {su.total}</b> · {!su.calendar ? "connect your calendar" : !su.interviewers.active ? "add your first interviewer" : !su.students.total ? "import students" : su.students.signedIn / su.students.total < 0.8 ? `${su.students.total - su.students.signedIn} students haven't signed in` : "connect Claude"}</span>
+          <span className="pbar"><i style={{ width: `${(su.done / su.total) * 100}%` }} /></span><span className="hint">Finish setup →</span>
+        </Link>
+      ) : <ClaudeCta connected />}
+
+      <DayStrip mocks={t.today} />
 
       {setup.length > 0 && <div className="alert warn">{setup.map((x) => <div key={x}>{x}</div>)}</div>}
 
@@ -60,5 +67,28 @@ export default async function TodayPage() {
         </div>
       </div>
     </>
+  );
+}
+
+/** Today's mocks on one line, 8 AM to 10 PM IST: what's done, live and next at a glance. */
+function DayStrip({ mocks }: { mocks: Today["today"] }) {
+  if (!mocks.length) return null;
+  const day = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const from = Date.parse(`${day}T08:00:00+05:30`), to = Date.parse(`${day}T22:00:00+05:30`);
+  const now = Date.now();
+  const pos = (t: number) => `${Math.min(100, Math.max(0, ((t - from) / (to - from)) * 100))}%`;
+  return (
+    <section className="panel daystrip">
+      <div className="row" style={{ justifyContent: "space-between" }}><b>Today, {mocks.length} mock{mocks.length === 1 ? "" : "s"}</b><span className="hint"><i className="ds-k done" />done <i className="ds-k live" />live <i className="ds-k next" />coming <i className="ds-k warn" />no Meet link</span></div>
+      <div className="ds">
+        {[8, 10, 12, 14, 16, 18, 20, 22].map((h) => <span key={h} className="ds-h" style={{ left: pos(Date.parse(`${day}T${String(h).padStart(2, "0")}:00:00+05:30`)) }}>{h > 12 ? h - 12 : h}{h >= 12 ? "pm" : "am"}</span>)}
+        {now > from && now < to && <span className="ds-now" style={{ left: pos(now) }} />}
+        {mocks.map((m) => {
+          const st = Date.parse(m.scheduled_at), en = st + 45 * 60e3;
+          const k = !m.meeting_url && st > now ? "warn" : en < now ? "done" : st <= now ? "live" : "next";
+          return <Link key={m.id} href={`/admin/mocks/${m.id}`} className={`ds-m ${k}`} style={{ left: pos(st), width: `max(10px, ${((45 * 60e3) / (to - from)) * 100}%)` }} title={`${fmtTime(m.scheduled_at)} ${m.student} with ${m.interviewer}`} />;
+        })}
+      </div>
+    </section>
   );
 }
