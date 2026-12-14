@@ -103,7 +103,11 @@ async function openMeetSpace(at: string): Promise<{ uri: string; code: string } 
     headers: { authorization: `Bearer ${at}`, "content-type": "application/json" },
     body: JSON.stringify({ config: { accessType: "OPEN", entryPointAccess: "ALL" } }),
   }).catch(() => null);
-  if (!res?.ok) return null;
+  if (!res?.ok) {
+    const e = res ? await res.json().catch(() => ({})) : {};
+    console.error("Open Meet space failed; falling back to a normal Meet (guests may need to be admitted):", res?.status, e?.error?.message ?? "network error");
+    return null;
+  }
   const j = await res.json();
   return j.meetingUri && j.meetingCode ? { uri: j.meetingUri, code: j.meetingCode } : null;
 }
@@ -205,4 +209,18 @@ export async function meetCheck(userId: string, eventId: string | null) {
   if (sp.ok && spJson.name) space = { ok: true, accessType: spJson.config?.accessType };
   else space = { ok: false, status: sp.status, error: spJson.error?.message ?? null, reason: spJson.error?.details?.[0]?.reason ?? null };
   return { openSpaceTest: space, event };
+}
+
+/** Swaps an existing event's Meet for an open one (no knocking). Null when open spaces are unavailable. */
+export async function reopenMeet(userId: string, eventId: string) {
+  const at = await accessTokenFor(userId);
+  const open = await openMeetSpace(at);
+  if (!open) return null;
+  const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}?conferenceDataVersion=1&sendUpdates=all`, {
+    method: "PATCH", headers: { authorization: `Bearer ${at}`, "content-type": "application/json" },
+    body: JSON.stringify({ conferenceData: { conferenceSolution: { key: { type: "hangoutsMeet" } }, conferenceId: open.code, entryPoints: [{ entryPointType: "video", uri: open.uri, label: open.uri.replace("https://", "") }] } }),
+  });
+  const j = await res.json();
+  if (!res.ok) throw new Error(j.error?.message ?? "Could not update the calendar event");
+  return (j.hangoutLink ?? open.uri) as string;
 }

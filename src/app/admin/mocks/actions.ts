@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { sentence } from "@/lib/profile-payload";
-import { cancelBot } from "@/lib/recall";
+import { cancelBot, upgradeToOpenMeet } from "@/lib/recall";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const back = (id: string, q: Record<string, string>) => redirect(`/admin/mocks/${id}?${new URLSearchParams(q)}`);
@@ -32,4 +32,17 @@ export async function adminResume(f: FormData) {
   const { supabase } = await requireAdmin();
   const { data } = await supabase.storage.from("resumes").createSignedUrl(str(f, "path"), 300);
   redirect(data?.signedUrl ?? `/admin/mocks/${str(f, "session")}?error=Could%20not%20open%20the%20resume`);
+}
+
+export async function adminOpenMeet(f: FormData) {
+  await requireAdmin();
+  const id = str(f, "session");
+  let msg: Record<string, string>;
+  try {
+    const url = await upgradeToOpenMeet(id);
+    msg = url ? { ok: "New open Meet link sent to both calendars. Nobody needs to be admitted." }
+      : { error: "Google refused an open Meet. Enable the Google Meet API in Google Cloud, then try again." };
+  } catch (e) { msg = { error: (e as Error).message }; }
+  revalidatePath("/admin", "layout");
+  back(id, msg);
 }

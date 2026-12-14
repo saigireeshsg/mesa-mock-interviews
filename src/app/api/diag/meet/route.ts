@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { meetCheck } from "@/lib/google";
+import { upgradeToOpenMeet } from "@/lib/recall";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,7 @@ export async function GET(req: Request) {
   const { data: s } = await svc.from("sessions").select("calendar_owner, calendar_event_id, meeting_url").eq("id", id).maybeSingle();
   if (!s?.calendar_owner) return NextResponse.json({ error: "no calendar owner" }, { status: 404 });
   try {
+    if (u.searchParams.get("repair") === "1") return NextResponse.json({ repaired: await upgradeToOpenMeet(id) });
     return NextResponse.json({ meeting_url: s.meeting_url, ...(await meetCheck(s.calendar_owner, s.calendar_event_id)) });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });

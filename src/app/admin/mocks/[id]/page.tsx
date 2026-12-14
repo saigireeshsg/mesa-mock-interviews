@@ -5,7 +5,7 @@ import { fmtDay, fmtTime } from "@/lib/time";
 import { FORMATS, label } from "@/lib/taxonomy";
 import { Rail } from "@/components/job";
 import { NotesView, type Notes } from "@/app/interviewer/mocks/[id]/notes";
-import { adminCancel, adminMark, adminResume } from "../actions";
+import { adminCancel, adminMark, adminOpenMeet, adminResume } from "../actions";
 import { VERDICT } from "../../data";
 
 export const metadata = { title: "Mock · Mock Interview Prep" };
@@ -93,11 +93,14 @@ export default async function AdminMock({ params, searchParams }: { params: Prom
                 <form action={adminMark}><input type="hidden" name="session" value={s.id} /><input type="hidden" name="status" value="no_show_interviewer" /><button className="btn sm secondary">Interviewer did not show</button></form>
               </>
             ) : (
+              <>
+              <form action={adminOpenMeet}><input type="hidden" name="session" value={s.id} /><button className="btn sm secondary" title="New Meet link that nobody has to be admitted to. The invite updates for both.">Make the Meet open to join</button></form>
               <form action={adminCancel} style={{ display: "flex", gap: 8 }}>
                 <input type="hidden" name="session" value={s.id} />
                 <input name="reason" placeholder="Reason (the student sees this)" style={{ height: 32, minWidth: 260 }} />
                 <button className="btn sm danger">Cancel mock</button>
               </form>
+              </>
             )}
           </div>
         </section>

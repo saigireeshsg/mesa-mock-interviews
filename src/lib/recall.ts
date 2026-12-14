@@ -88,3 +88,17 @@ export async function syncIfDue(session: { id: string; scheduled_at: string; dur
   const { data: s } = await svc.from("sessions").select("recall_bot_id").eq("id", session.id).single();
   if (s?.recall_bot_id) await syncBot(s.recall_bot_id).catch(() => {});
 }
+
+/** Moves a booked mock onto an open Meet link and re-points the note-taker. Returns the new link or null. */
+export async function upgradeToOpenMeet(sessionId: string) {
+  const { reopenMeet } = await import("@/lib/google");
+  const svc = createServiceClient();
+  const { data: s } = await svc.from("sessions").select("calendar_owner, calendar_event_id").eq("id", sessionId).single();
+  if (!s?.calendar_owner || !s.calendar_event_id) return null;
+  const url = await reopenMeet(s.calendar_owner, s.calendar_event_id);
+  if (!url) return null;
+  await cancelBot(sessionId).catch(() => {});
+  await svc.from("sessions").update({ meeting_url: url }).eq("id", sessionId);
+  await scheduleBot(sessionId).catch(() => {});
+  return url;
+}
