@@ -5,6 +5,7 @@ import { fmtDay, fmtTime } from "@/lib/time";
 import { avgOf, fmtName, SKILLS, VERDICT, type Home, type Sess } from "../data";
 import { RateInline } from "../rate";
 import { cancelMock } from "../actions";
+import { NotesView, type Notes } from "@/app/interviewer/mocks/[id]/notes";
 
 export const metadata = { title: "My mocks · Mesa Mock Interviews" };
 
@@ -18,6 +19,8 @@ export default async function MyMocks({ searchParams }: { searchParams: Promise<
   const { supabase } = await requireStudent();
   const { data } = await supabase.rpc("student_home");
   const h = data as Home;
+  const { data: nd } = await supabase.rpc("student_notes");
+  const notes = (nd ?? {}) as Record<string, Notes>;
   const now = Date.now();
   const upcoming = h.sessions.filter((s) => s.status === "scheduled" && Date.parse(s.scheduled_at) > now).reverse();
   const past = h.sessions.filter((s) => !upcoming.includes(s));
@@ -63,12 +66,12 @@ export default async function MyMocks({ searchParams }: { searchParams: Promise<
             </section>
           );
         }) : <div className="empty-hero"><div><b>Nothing booked.</b> <span className="muted">Pick an interviewer and a time.</span></div><Link className="btn" href="/student/book">Find a time</Link></div>
-      ) : past.length ? past.map((s) => <Past key={s.id} s={s} />) : <div className="empty">Your finished mocks and their feedback show up here.</div>}
+      ) : past.length ? past.map((s) => <Past key={s.id} s={s} notes={notes[s.id]} />) : <div className="empty">Your finished mocks and their feedback show up here.</div>}
     </>
   );
 }
 
-function Past({ s }: { s: Sess }) {
+function Past({ s, notes }: { s: Sess; notes?: Notes }) {
   const f = s.feedback;
   return (
     <section className="panel mock">
@@ -96,6 +99,12 @@ function Past({ s }: { s: Sess }) {
             <ol className="fixes">{f.top_fixes.map((t) => <li key={t}><span>{t}</span></li>)}</ol>
           </div>
         </div>
+      )}
+      {notes && (
+        <details className="mock-notes" open={!f}>
+          <summary>Notes from the call</summary>
+          <NotesView n={notes} />
+        </details>
       )}
       {s.status === "completed" && !s.rated && (
         <div className="rate-card inline"><span className="hint">Rate this mock. Only the placement team sees it.</span><RateInline session={s.id} back="/student/mocks?tab=past" /></div>

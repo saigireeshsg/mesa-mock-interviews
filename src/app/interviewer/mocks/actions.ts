@@ -47,3 +47,11 @@ export async function openResume(f: FormData) {
   const { data } = await supabase.storage.from("resumes").createSignedUrl(str(f, "path"), 300);
   redirect(data?.signedUrl ?? `/interviewer/mocks/${str(f, "session")}?error=Could%20not%20open%20the%20resume`);
 }
+
+export async function approveNotes(f: FormData) {
+  const { supabase } = await requireInterviewer();
+  const id = str(f, "session");
+  const { error } = await supabase.rpc("approve_notes", { p_session: id });
+  revalidatePath("/interviewer", "layout");
+  back(id, error ? { error: sentence(error.message) } : { ok: "Sent to the student." });
+}

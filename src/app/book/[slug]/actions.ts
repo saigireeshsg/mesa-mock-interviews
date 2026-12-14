@@ -7,6 +7,7 @@ import { createServiceClient } from "@/lib/supabase/admin";
 import { createMeetEvent, googleConfigured } from "@/lib/google";
 import { sentence } from "@/lib/profile-payload";
 import { env } from "@/lib/env";
+import { scheduleBot } from "@/lib/recall";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 type Booked = { id: string; interviewer_id: string; student_id: string; scheduled_at: string; duration_min: number; format: string; student_focus?: string | null };
@@ -36,12 +37,15 @@ async function attachMeet(s: Booked, adminId?: string) {
         s.student_focus ? `${st.full_name.split(" ")[0]} wants to work on: ${s.student_focus}` : null,
         `Prep for the interviewer (resume, profile, questions, past feedback): ${env.siteUrl()}/interviewer/mocks/${s.id}`,
         `Student's view: ${env.siteUrl()}/student/mocks`,
+        `Mesa Notetaker joins to transcribe, so you both get notes after the call. Admit it when it asks to join.`,
       ].filter(Boolean).join("\n\n"),
       start: s.scheduled_at, end,
       // Demo people never get calendar invites: their addresses are made up.
       attendees: [iv.is_demo ? null : iv.email, st.is_demo ? null : st.email].filter(Boolean) as string[],
     });
-    await svc.from("sessions").update({ meeting_url: ev.meetUrl, calendar_event_id: ev.eventId }).eq("id", s.id);
+    await svc.from("sessions").update({ meeting_url: ev.meetUrl, calendar_event_id: ev.eventId, calendar_owner: owner }).eq("id", s.id);
+    // The note-taker joins on its own; a failure here never blocks the booking.
+    if (ev.meetUrl) await scheduleBot(s.id).catch(() => {});
     return Boolean(ev.meetUrl);
   } catch {
     return false; // booking stands; Meet can be added later

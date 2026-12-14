@@ -141,3 +141,16 @@ export async function hideBusy<T extends { starts_at: string; ends_at: string }>
     return slots;
   }
 }
+
+/** Adds a line to an existing event and re-sends it, so every attendee gets an email from Google. */
+export async function notifyEvent(userId: string, eventId: string, line: string) {
+  const at = await accessTokenFor(userId);
+  const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`;
+  const cur = await (await fetch(url, { headers: { authorization: `Bearer ${at}` } })).json();
+  const res = await fetch(`${url}?sendUpdates=all`, {
+    method: "PATCH",
+    headers: { authorization: `Bearer ${at}`, "content-type": "application/json" },
+    body: JSON.stringify({ description: `${line}\n\n${cur.description ?? ""}`.slice(0, 7900) }),
+  });
+  if (!res.ok) throw new Error((await res.json()).error?.message ?? "Could not update the calendar event");
+}

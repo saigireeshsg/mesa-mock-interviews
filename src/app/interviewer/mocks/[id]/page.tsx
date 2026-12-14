@@ -6,6 +6,9 @@ import { fmtDay, fmtTime } from "@/lib/time";
 import { FORMATS, label } from "@/lib/taxonomy";
 import { markNoShow, openResume } from "../actions";
 import { FeedbackForm, type Fb } from "./feedback-form";
+import { NotesView, type Notes } from "./notes";
+import { after } from "next/server";
+import { syncIfDue, recallConfigured } from "@/lib/recall";
 
 export const metadata = { title: "Mock · Mesa Mock Interviews" };
 
@@ -25,6 +28,8 @@ export default async function Mock({ params, searchParams }: { params: Promise<{
   const { data, error } = await supabase.rpc("interviewer_session", { p_session: id });
   if (error || !data) notFound();
   const s = data as S;
+  const { data: notes } = await supabase.from("mock_notes").select("status, error, transcript, summary, analysis, draft, ready_at, approved_at").eq("session_id", id).maybeSingle();
+  if (!notes || notes.status === "uploaded") after(() => syncIfDue(s));
   const started = Date.parse(s.scheduled_at) <= Date.now();
   const open = s.status === "scheduled" || s.status === "completed";
   const locked = Boolean(s.feedback && Date.parse(s.feedback.submitted_at) < Date.now() - 72 * 3600e3);
@@ -86,6 +91,17 @@ export default async function Mock({ params, searchParams }: { params: Promise<{
         </section>
       </div>
 
+      {started && (
+        <section className="panel" style={{ marginBottom: 24 }}>
+          <h2 style={{ marginTop: 0 }}>Notes from the call</h2>
+          {notes?.status === "ready" ? <NotesView n={notes as Notes} session={s.id} canApprove />
+            : notes?.status === "processing" ? <p className="muted">Transcribing and analysing. This takes a minute or two.</p>
+            : notes?.status === "failed" ? <p className="muted">The notes could not be made: {notes.error}</p>
+            : notes?.status === "uploaded" ? <p className="muted">The recording is in. Notes appear once the Gemini key is added.</p>
+            : <p className="muted">{recallConfigured() ? "Mesa Notetaker joins the Meet on its own. Notes show up here a few minutes after the call ends." : "The note-taker turns on once the Recall.ai key is added."}</p>}
+        </section>
+      )}
+
       <h2 className="sec-h">Feedback</h2>
       {!open ? <div className="empty">This mock was {s.status.replace(/_/g, " ")}.</div>
         : !started ? <div className="empty">The form opens when the mock starts.</div>
@@ -96,7 +112,7 @@ export default async function Mock({ params, searchParams }: { params: Promise<{
                 <input type="hidden" name="session" value={s.id} />{first} did not turn up? <button className="linkbtn">Mark as a no-show</button>
               </form>
             )}
-            <FeedbackForm session={s.id} initial={s.feedback} locked={locked} />
+            <FeedbackForm session={s.id} initial={s.feedback ?? (notes?.draft as Fb | null) ?? null} locked={locked} fromAi={!s.feedback && Boolean(notes?.draft)} />
           </>
         )}
     </>

@@ -8,7 +8,7 @@ const BASE = "https://generativelanguage.googleapis.com/v1beta";
 export const geminiConfigured = () => Boolean(process.env.GEMINI_API_KEY);
 const model = () => process.env.GEMINI_MODEL || "gemini-4-hydrogen";
 
-type Part = { type: "text"; text: string } | { type: "audio"; data: string; mime_type: string };
+export type Part = { type: "text"; text: string } | { type: "audio"; data: string; mime_type: string } | { type: "audio"; uri: string; mime_type: string };
 
 /** Pulls the model's text out of the response, whatever envelope the API revision uses. */
 function textOf(j: Record<string, unknown>): string {
@@ -32,4 +32,31 @@ export async function gemini<T = string>(input: Part[], schema?: object): Promis
   if (!res.ok) throw new Error((j as { error?: { message?: string } }).error?.message ?? `Gemini error ${res.status}`);
   const text = textOf(j as Record<string, unknown>);
   return (schema ? JSON.parse(text) : text) as T;
+}
+
+/** Uploads a large file to the Gemini Files API and waits until it can be used. Returns its URI. */
+export async function uploadFile(bytes: Buffer, mime: string, name: string) {
+  const key = process.env.GEMINI_API_KEY!;
+  const start = await fetch(`https://generativelanguage.googleapis.com/upload/v1beta/files`, {
+    method: "POST",
+    headers: {
+      "x-goog-api-key": key, "X-Goog-Upload-Protocol": "resumable", "X-Goog-Upload-Command": "start",
+      "X-Goog-Upload-Header-Content-Length": String(bytes.length), "X-Goog-Upload-Header-Content-Type": mime, "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ file: { display_name: name } }),
+  });
+  const up = start.headers.get("x-goog-upload-url");
+  if (!up) throw new Error(`Gemini upload did not start (${start.status})`);
+  const done = await fetch(up, {
+    method: "POST",
+    headers: { "Content-Length": String(bytes.length), "X-Goog-Upload-Offset": "0", "X-Goog-Upload-Command": "upload, finalize" },
+    body: new Uint8Array(bytes),
+  });
+  let file = (await done.json()).file as { name: string; uri: string; state?: string };
+  for (let i = 0; i < 30 && file.state === "PROCESSING"; i++) {
+    await new Promise((r) => setTimeout(r, 2000));
+    file = await (await fetch(`${BASE}/${file.name}`, { headers: { "x-goog-api-key": key } })).json();
+  }
+  if (file.state === "FAILED") throw new Error("Gemini could not read the audio");
+  return file.uri;
 }

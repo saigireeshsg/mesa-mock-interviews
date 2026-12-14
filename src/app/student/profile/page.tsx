@@ -35,8 +35,8 @@ export default async function StudentProfile({ searchParams }: { searchParams: P
         <section className="panel">
           <h2>Your permissions</h2>
           <p className="hint">You can change these any time. They apply to mocks from now on.</p>
-          <label className="check"><input type="checkbox" name="recording_ok" defaultChecked={c?.recording_ok ?? false} /><span><b>Transcribe my mocks</b><br /><span className="hint">Google Meet writes a transcript so you both get notes after the call.</span></span></label>
-          <label className="check"><input type="checkbox" name="ai_analysis_ok" defaultChecked={c?.ai_analysis_ok ?? false} /><span><b>AI analysis of the transcript</b><br /><span className="hint">You get what improved, what to fix, and questions you could have asked. Your interviewer checks it first.</span></span></label>
+          <label className="check"><input type="checkbox" name="recording_ok" defaultChecked={c?.recording_ok ?? true} /><span><b>Transcribe my mocks</b><br /><span className="hint">Mesa Notetaker joins your Meet and records the audio, so you both get notes after the call. On unless you turn it off.</span></span></label>
+          <label className="check"><input type="checkbox" name="ai_analysis_ok" defaultChecked={c?.ai_analysis_ok ?? true} /><span><b>AI analysis of the transcript</b><br /><span className="hint">You get what improved, what to fix, and questions you could have asked. Your interviewer checks it first.</span></span></label>
           <label className="check"><input type="checkbox" name="share_feedback_ok" defaultChecked={c?.share_feedback_ok ?? false} /><span><b>Show past fixes to my next interviewer</b><br /><span className="hint">They see the top fixes from earlier mocks, not the full scorecards, so they can check if you improved.</span></span></label>
         </section>
         <div><button className="btn">Save</button></div>

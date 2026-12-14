@@ -15,13 +15,13 @@ const VERDICTS = [["not_ready", "Not ready yet"], ["almost", "Almost there"], ["
 
 export type Fb = Partial<Record<(typeof SKILLS)[number][0], number>> & { strengths?: string; top_fixes?: string[]; verdict?: string; raw_notes?: string | null };
 
-export function FeedbackForm({ session, initial, locked }: { session: string; initial: Fb | null; locked: boolean }) {
+export function FeedbackForm({ session, initial, locked, fromAi = false }: { session: string; initial: Fb | null; locked: boolean; fromAi?: boolean }) {
   const [v, setV] = useState<Fb>(initial ?? {});
   const [fixes, setFixes] = useState<string[]>([...(initial?.top_fixes ?? []), "", "", ""].slice(0, 3));
   const [notes, setNotes] = useState(initial?.raw_notes ?? "");
   const [source, setSource] = useState("typed");
   const [rec, setRec] = useState<"idle" | "rec" | "busy">("idle");
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(fromAi ? "Pre-filled from the call notes. Change anything that is off before you send." : null);
   const [secs, setSecs] = useState(0);
   const mr = useRef<MediaRecorder | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
