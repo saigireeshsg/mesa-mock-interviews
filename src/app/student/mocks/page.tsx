@@ -9,6 +9,7 @@ import { RateInline } from "../rate";
 import { cancelMock, savePrep } from "../actions";
 import { JobHeader } from "@/components/job";
 import { NotesView, type Notes } from "@/app/interviewer/mocks/[id]/notes";
+import { createServiceClient } from "@/lib/supabase/admin";
 
 export const metadata = { title: "My mocks · Mock Interview Prep" };
 
@@ -25,6 +26,14 @@ export default async function MyMocks({ searchParams }: { searchParams: Promise<
   const h = data as Home;
   const { data: nd } = await supabase.rpc("student_notes");
   const notes = (nd ?? {}) as Record<string, Notes>;
+  // Students get the recording of their own mocks too (the ids come from their own notes). Links last an hour.
+  const ids = Object.keys(notes);
+  if (ids.length) {
+    const svc = createServiceClient();
+    const { data: rec } = await svc.from("mock_notes").select("session_id, audio_path").in("session_id", ids).not("audio_path", "is", null);
+    const { data: urls } = rec?.length ? await svc.storage.from("recordings").createSignedUrls(rec.map((r) => r.audio_path as string), 3600) : { data: [] };
+    rec?.forEach((r, i) => { if (urls?.[i]?.signedUrl) notes[r.session_id].audio = urls[i].signedUrl; });
+  }
   const now = Date.now();
   const upcoming = h.sessions.filter((s) => s.status === "scheduled" && Date.parse(s.scheduled_at) + s.duration_min * 60e3 > now).reverse(); // stays until the mock ends, so Join works mid-mock
   const past = h.sessions.filter((s) => !upcoming.includes(s));
@@ -120,8 +129,9 @@ function Past({ s, notes }: { s: Sess; notes?: Notes }) {
           </div>
         </div>
       )}
+      {(f || notes) && <Link className="btn sm review-link" href={`/student/mocks/${s.id}`}>{notes?.analysis?.makeovers?.length ? "See your answers rewritten and the full call" : "Open the full review"} →</Link>}
       {notes && (
-        <details className="mock-notes" open={!f}>
+        <details className="mock-notes" open={false}>
           <summary>Notes from the call</summary>
           <NotesView n={notes} />
         </details>

@@ -4,6 +4,7 @@ import { saveAvailability } from "../actions";
 import { HoursEditor } from "./hours-editor";
 import { MonthAvailability, type MSlot } from "./month";
 import { fmtTime, dayKey } from "@/lib/time";
+import { busyEvents, googleConfigured } from "@/lib/google";
 
 export const metadata = { title: "Availability · Mock Interview Prep" };
 
@@ -36,10 +37,29 @@ export default async function Availability({ searchParams }: { searchParams: Pro
   type Wk = { slots: Row[]; blocked_days: string[] };
   const wa = (a ?? { slots: [], blocked_days: [] }) as Wk, wb = (b ?? { slots: [], blocked_days: [] }) as Wk;
   const nowMs = Date.now();
-  const slots: MSlot[] = [...wa.slots, ...wb.slots].map((s) => ({
-    id: s.id, day: dayKey(s.starts_at), time: fmtTime(s.starts_at), end: fmtTime(s.ends_at), status: s.status,
-    student: s.student, format: s.format, meeting_url: s.meeting_url, past: new Date(s.starts_at).getTime() <= nowMs,
-  }));
+  const rows = [...wa.slots, ...wb.slots];
+  // Open times that clash with the interviewer's Google Calendar are hidden from students; here we say which event blocks them.
+  let cal: "on" | "off" | "error" = "off";
+  let busy: { title: string; a: number; z: number }[] = [];
+  const future = rows.filter((s) => Date.parse(s.ends_at) > nowMs);
+  if (googleConfigured() && future.length) {
+    try {
+      const last = future.reduce((m, s) => (s.ends_at > m ? s.ends_at : m), future[0].ends_at);
+      busy = (await busyEvents(user.id, new Date(nowMs).toISOString(), last)).map((e) => ({ title: e.title, a: Date.parse(e.start), z: Date.parse(e.end) }));
+      cal = "on";
+    } catch (e) {
+      cal = /not connected|No calendar|connect/i.test((e as Error).message) ? "off" : "error";
+    }
+  }
+  const slots: MSlot[] = rows.map((s) => {
+    const a = Date.parse(s.starts_at), z = Date.parse(s.ends_at);
+    const hit = s.status === "open" && z > nowMs ? busy.find((b) => a < b.z && z > b.a) : undefined;
+    return {
+      id: s.id, day: dayKey(s.starts_at), time: fmtTime(s.starts_at), end: fmtTime(s.ends_at), status: s.status,
+      student: s.student, format: s.format, meeting_url: s.meeting_url, past: a <= nowMs,
+      clash: hit ? `${hit.title} · ${fmtTime(new Date(hit.a).toISOString())}–${fmtTime(new Date(hit.z).toISOString())}` : null,
+    };
+  });
   const blocked = [...wa.blocked_days, ...wb.blocked_days];
 
   let initial = (me?.weekly_hours ?? {}) as Record<string, [string, string][]>;
@@ -63,7 +83,7 @@ export default async function Availability({ searchParams }: { searchParams: Pro
       <p className="muted" style={{ marginTop: -6 }}>Pick a date to see its times. Switch a time off if it doesn&apos;t work, or take the whole day off.</p>
 
       <section className="panel" style={{ padding: 0, overflow: "hidden" }}>
-        <MonthAvailability slots={slots} blocked={blocked} today={todayKey} />
+        <MonthAvailability slots={slots} blocked={blocked} today={todayKey} cal={cal} />
       </section>
 
       <details className="panel settings-fold" id="hours" open={!!sp.hours}>
@@ -78,7 +98,7 @@ export default async function Availability({ searchParams }: { searchParams: Pro
             </label>
             <label>Minimum notice
               <select name="min_notice_hours" defaultValue={String(me?.min_notice_hours ?? 24)}>
-                {[[4, "4 hours"], [12, "12 hours"], [24, "1 day"], [48, "2 days"], [72, "3 days"], [168, "1 week"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                {[[0, "None (on demand)"], [4, "4 hours"], [12, "12 hours"], [24, "1 day"], [48, "2 days"], [72, "3 days"], [168, "1 week"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
             </label>
             <label>Most mocks a month<input name="max_sessions_per_month" type="number" min={0} max={100} defaultValue={me?.max_sessions_per_month ?? 4} /></label>

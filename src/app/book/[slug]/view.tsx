@@ -9,7 +9,7 @@ import { hideBusy } from "@/lib/google";
 import { dayKey, fmtDay, fmtTime, todayIST } from "@/lib/time";
 import { SlotPicker } from "./picker";
 import { FORMATS } from "@/lib/taxonomy";
-import { bookAsStudent, bookSlot, moveMock } from "./actions";
+import { bookAsStudent, bookSlot, moveMock, startNow } from "./actions";
 import { OrgList, OrgLogo, type Orgs } from "@/components/org-logo";
 
 type Page = {
@@ -41,11 +41,19 @@ export async function BookingView({ slug, sp, inPortal = false, moving }: { slug
 
   // Hide times that clash with the interviewer's Google Calendar, when it is connected.
   let slots = p.slots;
-  if (slots.length && process.env.SUPABASE_SECRET_KEY) {
-    const { data: iv } = await createServiceClient().from("interviewers").select("user_id").eq("id", p.id).single();
-    slots = await hideBusy(iv?.user_id ?? null, slots);
+  let instant = false;
+  if (process.env.SUPABASE_SECRET_KEY) {
+    const { data: iv } = await createServiceClient().from("interviewers").select("user_id, instant_ok").eq("id", p.id).single();
+    instant = Boolean(iv?.instant_ok);
+    if (slots.length) slots = await hideBusy(iv?.user_id ?? null, slots);
   }
   const picked = slots.find((s) => s.id === sp.slot);
+  // For a student: their open mistakes, so the page can say what to ask this interviewer to push on.
+  let pushOn: { theme: string; skill: string }[] = [];
+  if (student) {
+    const { data: cc } = await supabase.from("student_coach").select("data").maybeSingle();
+    pushOn = (((cc?.data as { mistakes?: { theme: string; skill: string; status?: string }[] } | null)?.mistakes) ?? []).filter((m) => m.status !== "fixed").slice(0, 3);
+  }
   const fmt = (k: string) => FORMATS.find(([v]) => v === k)?.[1] ?? k.replace(/_/g, " ");
 
   // The student's own details for the "check your details" step.
@@ -85,7 +93,15 @@ export async function BookingView({ slug, sp, inPortal = false, moving }: { slug
             {[p.designation, p.organisation].filter(Boolean).join(" at ")}
           </p>
           {p.headline && <p style={{ margin: "10px 0 0" }}>{p.headline}</p>}
-          <div className="bk-meta"><span className="chip">{p.session_length_min} min</span><span className="chip">Google Meet</span></div>
+          <div className="bk-meta"><span className="chip">{p.session_length_min} min</span><span className="chip">Google Meet</span>{instant && <span className="chip">Instant mocks</span>}</div>
+          {p.interview_approach && <><h3>How {p.full_name.split(" ")[0]} interviews</h3><p className="bk-approach">{p.interview_approach}</p></>}
+          {pushOn.length > 0 && (
+            <div className="bk-push">
+              <h3>Ask {p.full_name.split(" ")[0]} to push you on</h3>
+              <ul>{pushOn.map((m) => <li key={m.theme}>{m.theme}</li>)}</ul>
+              <span className="hint">Your open fixes. Paste one into &ldquo;what to push on&rdquo; when you book.</span>
+            </div>
+          )}
           {p.formats.length > 0 && <><h3>Formats</h3><div>{p.formats.map((f) => <span className="chip" key={f}>{fmt(f)}</span>)}</div></>}
           {p.target_companies.length > 0 && <><h3>Good fit for</h3><div>{p.target_companies.map((c) => <span className="tag fit" key={c}>{c}</span>)}</div></>}
           {(p.past_companies ?? []).length > 0 && <><h3>Previously</h3><OrgList names={p.past_companies} orgs={p.orgs ?? {}} /></>}
@@ -99,11 +115,22 @@ export async function BookingView({ slug, sp, inPortal = false, moving }: { slug
             <div className="alert ok">Booked. {sp.booked === "meet" ? "A calendar invite with the Google Meet link has gone to both of you." : "It shows on the interviewer's home page. Add the Meet link once Google Calendar is connected."}</div>
           )}
           {sp.error && <div className="alert err">{sp.error}</div>}
+          {student && instant && !done && !picked && !moving && (
+            <form action={startNow} className="instant">
+              <input type="hidden" name="slug" value={slug} />
+              <input type="hidden" name="interviewer" value={p.id} />
+              <div><b>Start a 15-minute mock right now</b><div className="hint">{p.full_name.split(" ")[0]} takes instant mocks. You both get the Meet link at once, and the note-taker joins within a minute, so you get notes and AI analysis after the call.</div></div>
+              <button className="btn live">Start now</button>
+            </form>
+          )}
           {done ? (
             <div className="bk-done">
               <ol className="bk-steps"><li className="d">Time</li><li className="d">Your details</li><li className="n">Done</li></ol>
               <div className="bk-tick">✓</div>
-              <h2 style={{ margin: "8px 0 4px" }}>You&apos;re booked</h2>
+              <h2 style={{ margin: "8px 0 4px" }}>{Date.parse(done.scheduled_at) <= Date.now() ? "Your mock is starting now" : "You're booked"}</h2>
+              {done.meeting_url && Date.parse(done.scheduled_at) <= Date.now() && Date.now() < Date.parse(done.scheduled_at) + done.duration_min * 60e3 && (
+                <a className="btn live" href={done.meeting_url} target="_blank" rel="noreferrer" style={{ margin: "10px 0" }}>Join the Meet now</a>
+              )}
               <p className="muted" style={{ margin: 0 }}>{fmt(done.format)} with {p.full_name} · {fmtDay(done.scheduled_at)}, {fmtTime(done.scheduled_at)} IST · {done.duration_min} min</p>
               <ul className="bk-sumlist">
                 <li>{done.meeting_url ? <>Google Meet: <a href={done.meeting_url} target="_blank" rel="noreferrer">{done.meeting_url.replace("https://", "")}</a></> : "The Meet link will follow on the calendar invite."}</li>

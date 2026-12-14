@@ -6,6 +6,7 @@ import { Icon } from "@/components/icons";
 
 const LINKS = [
   ["/student", "Home", Icon.home],
+  ["/student/fixes", "Fixes", Icon.chart],
   ["/student/targets", "Targets", Icon.grad],
   ["/student/book", "Book", Icon.calendar],
   ["/student/mocks", "Mocks", Icon.clock],

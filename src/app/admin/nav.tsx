@@ -6,6 +6,7 @@ import { Icon } from "@/components/icons";
 
 const LIVE = [
   ["/admin", "Today", Icon.home],
+  ["/admin/readiness", "Readiness", Icon.flow],
   ["/admin/mocks", "Mocks", Icon.clock],
   ["/admin/students", "Students", Icon.grad],
   ["/admin/interviewers", "Interviewers", Icon.users],

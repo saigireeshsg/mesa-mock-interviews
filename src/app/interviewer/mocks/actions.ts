@@ -26,7 +26,7 @@ export async function submitFeedback(f: FormData) {
     top_fixes: [str(f, "fix1"), str(f, "fix2"), str(f, "fix3")].filter(Boolean),
     verdict: str(f, "verdict"),
     raw_notes: str(f, "raw_notes") || null,
-    source: str(f, "source") === "dictation" ? "dictation" : "typed",
+    source: (["dictation", "ai", "ai_edited"] as const).find((x) => x === str(f, "source")) ?? "typed",
   };
   const { error } = await supabase.from("feedback").upsert(row);
   revalidatePath("/interviewer", "layout");

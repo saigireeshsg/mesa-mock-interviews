@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin, requireStudent } from "@/lib/auth";
-import { googleConfigured, moveEvent } from "@/lib/google";
+import { googleConfigured, moveEvent, slotClashes } from "@/lib/google";
 import { attachMeet, type Booked } from "@/lib/booking";
 import { sentence } from "@/lib/profile-payload";
 import { cancelBot, scheduleBot } from "@/lib/recall";
@@ -30,6 +30,7 @@ export async function bookAsStudent(f: FormData) {
   const fail = (m: string) => redirect(`/student/book/${slug}?${new URLSearchParams({ slot, error: sentence(m) })}`);
   const { data: me } = await supabase.from("students").select("id, linkedin_url").eq("user_id", user.id).single();
   if (!me) fail("We could not find your student record");
+  if (await slotClashes(slot)) fail("The interviewer just got busy at that time. Please pick another time");
   const file = f.get("resume");
   if (file instanceof File && file.size > 0) {
     if (file.type !== "application/pdf") fail("Resume must be a PDF");
@@ -58,6 +59,7 @@ export async function bookAsStudent(f: FormData) {
 export async function moveMock(f: FormData) {
   const { supabase } = await requireStudent();
   const slug = str(f, "slug"), old = str(f, "session");
+  if (await slotClashes(str(f, "slot"))) redirect(`/student/book/${slug}?${new URLSearchParams({ move: old, error: "The interviewer just got busy at that time. Please pick another time." })}`);
   const { data, error } = await supabase.rpc("reschedule_session", { p_session: old, p_slot: str(f, "slot") });
   if (error || !data) redirect(`/student/book/${slug}?${new URLSearchParams({ move: old, error: sentence(error?.message ?? "Could not move it") })}`);
   const s = data as Booked & { calendar_event_id: string | null; calendar_owner: string | null };
@@ -73,4 +75,16 @@ export async function moveMock(f: FormData) {
   if (s.calendar_event_id) await scheduleBot(s.id).catch(() => {});
   revalidatePath("/student", "layout");
   redirect(`/student/mocks?ok=${encodeURIComponent(note)}`);
+}
+
+/** A student starts a 15-minute mock right now with an interviewer who takes instant mocks (used for testing). */
+export async function startNow(f: FormData) {
+  const { supabase } = await requireStudent();
+  const slug = str(f, "slug");
+  const { data, error } = await supabase.rpc("instant_session", { p_interviewer: str(f, "interviewer") });
+  if (error || !data) redirect(`/student/book/${slug}?${new URLSearchParams({ error: sentence(error?.message ?? "Could not start the mock") })}`);
+  const booked = data as Booked;
+  await attachMeet(booked);
+  revalidatePath("/student", "layout");
+  redirect(`/student/book/${slug}?done=${booked.id}`);
 }

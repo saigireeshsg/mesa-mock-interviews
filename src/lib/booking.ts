@@ -4,6 +4,8 @@ import { createServiceClient } from "@/lib/supabase/admin";
 import { createMeetEvent, googleConfigured } from "@/lib/google";
 import { env } from "@/lib/env";
 import { scheduleBot } from "@/lib/recall";
+import { after } from "next/server";
+import { buildPointers } from "@/lib/brief";
 
 export type Booked = { id: string; interviewer_id: string; student_id: string; scheduled_at: string; duration_min: number; format: string; student_focus?: string | null; student_questions?: string | null };
 
@@ -25,9 +27,10 @@ function invite({ s, st, iv, resume, targets, roles }: {
     iv.interview_approach ? `<b>How the round runs</b><br>${esc(iv.interview_approach)}` : null,
     s.student_focus || s.student_questions ? `<b>What ${esc(first)} wants from it</b><ul>${s.student_focus ? `<li>Push me on: ${esc(s.student_focus)}</li>` : ""}${s.student_questions ? `<li>Questions: ${esc(s.student_questions)}</li>` : ""}</ul>` : null,
     `<b>📎 Resume:</b> ${resume ? link(resume, `${first}'s resume (PDF)`) : "not uploaded yet"}`,
-    `<b>Before the call</b><ul><li>Student: ${link(`${env.siteUrl()}/student`, "open your AI prep kit")} (likely questions, your story, a warm-up)</li><li>Interviewer: ${link(`${env.siteUrl()}/interviewer/mocks/${s.id}`, "prep page")} (resume, focus, past feedback)</li></ul>`,
+    `<b>Before the call</b><ul><li>Student: ${link(`${env.siteUrl()}/student`, "open your AI prep kit")} (likely questions, your story, a warm-up)</li><li>Interviewer: ${link(`${env.siteUrl()}/interviewer/mocks/${s.id}`, "60-second brief")} (who they are, where they slipped last time, 3 pointers to test)</li></ul>`,
     `<b>Joining</b><br>Use the Google Meet link on this invite, signed in to Google with the email this invite was sent to. Mesa Notetaker joins on its own and takes notes, so you both get a summary after.`,
-    `<b>After the call</b><br>The interviewer sends a scorecard within 24 hours. ${esc(first)} sees it at ${link(`${env.siteUrl()}/student/mocks?tab=past`, "My mocks")}.`,
+    `<b>Last 10 minutes: debrief out loud</b><br>Interviewer, tell ${esc(first)} the verdict, what worked and the 3 fixes while the note-taker is still in the call. It fills your scorecard from what you say, so there is nothing to remember later.`,
+    `<b>After the call</b><br>Transcript, audio and notes reach you both. The interviewer checks the pre-filled scorecard and sends it within 24 hours. ${esc(first)} sees it at ${link(`${env.siteUrl()}/student/mocks?tab=past`, "My mocks")}.`,
   ].filter(Boolean).join("<br><br>");
 }
 
@@ -36,6 +39,8 @@ function invite({ s, st, iv, resume, targets, roles }: {
  * Returns true if a Meet link was made.
  */
 export async function attachMeet(s: Booked, adminId?: string) {
+  // The interviewer's brief (opener, 3 pointers) is ready long before they open the prep page.
+  after(() => buildPointers(s.id).catch(() => {}));
   if (!googleConfigured()) return false;
   const svc = createServiceClient();
   const [{ data: iv }, { data: st }] = await Promise.all([
