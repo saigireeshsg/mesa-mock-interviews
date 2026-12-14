@@ -22,6 +22,7 @@ export async function POST(req: Request) {
     const out = await transcribeFeedback(data, (audio.type || "audio/webm").split(";")[0]);
     return NextResponse.json(out);
   } catch (e) {
+    console.error("dictate failed", audio.type, audio.size, (e as Error).message);
     return NextResponse.json({ error: `Could not transcribe: ${(e as Error).message}` }, { status: 502 });
   }
 }

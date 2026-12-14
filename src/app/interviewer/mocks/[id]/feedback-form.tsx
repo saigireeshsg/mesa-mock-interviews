@@ -35,40 +35,52 @@ export function FeedbackForm({ session, initial, locked, fromAi = false }: { ses
         audio: { noiseSuppression: true, echoCancellation: true, autoGainControl: true, channelCount: 1, sampleRate: 48000 },
       });
       const type = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find((t) => MediaRecorder.isTypeSupported(t));
-      const r = new MediaRecorder(stream, { mimeType: type, audioBitsPerSecond: 48000 });
+      const r = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 48000 } : undefined);
       const chunks: Blob[] = [];
       r.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       r.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         if (timer.current) clearInterval(timer.current);
+        const blob = new Blob(chunks, { type: r.mimeType || type || "audio/webm" });
+        if (blob.size < 2000) { setRec("idle"); return setMsg("That was too short to hear anything. Hold Dictate, talk for a few seconds, then press Stop."); }
         setRec("busy");
-        const body = new FormData();
-        body.append("session", session);
-        body.append("audio", new Blob(chunks, { type: r.mimeType }), "dictation");
-        const res = await fetch("/api/dictate", { method: "POST", body });
-        const j = await res.json().catch(() => ({ error: "Something went wrong" }));
-        setRec("idle");
-        if (!res.ok) return setMsg(j.error);
-        setNotes((n) => (n ? `${n}\n\n` : "") + j.transcript);
-        setSource("dictation");
-        const d = j.draft ?? {};
-        setV((o) => {
-          const next = { ...o };
-          for (const [k] of SKILLS) if (d[k] && !o[k]) next[k] = d[k];
-          if (d.strengths && !o.strengths) next.strengths = d.strengths;
-          if (d.verdict && !o.verdict) next.verdict = d.verdict;
-          return next;
-        });
-        if (Array.isArray(d.top_fixes)) setFixes((f) => f.map((x, i) => x || d.top_fixes[i] || ""));
-        setMsg("Filled in what you said. Check everything before you send.");
+        try {
+          const body = new FormData();
+          body.append("session", session);
+          body.append("audio", blob, "dictation");
+          const res = await fetch("/api/dictate", { method: "POST", body });
+          const j = await res.json().catch(() => ({ error: `The server did not answer (${res.status}). Try again, or type below.` }));
+          if (!res.ok) return setMsg(j.error ?? "Could not transcribe. Try again, or type below.");
+          if (!j.transcript?.trim()) return setMsg("We couldn't hear any words. Check the right microphone is selected (and not muted), then try again.");
+          setNotes((n) => (n ? `${n}\n\n` : "") + j.transcript);
+          setSource("dictation");
+          const d = j.draft ?? {};
+          setV((o) => {
+            const next = { ...o };
+            for (const [k] of SKILLS) if (d[k] && !o[k]) next[k] = d[k];
+            if (d.strengths && !o.strengths) next.strengths = d.strengths;
+            if (d.verdict && !o.verdict) next.verdict = d.verdict;
+            return next;
+          });
+          if (Array.isArray(d.top_fixes)) setFixes((f) => f.map((x, i) => x || d.top_fixes[i] || ""));
+          setMsg("Filled in what you said. Check everything before you send.");
+        } catch {
+          setMsg("Lost the connection while sending your recording. Try again, or type below.");
+        } finally {
+          setRec("idle");
+        }
       };
       r.start(1000);
       mr.current = r;
       setSecs(0);
       timer.current = setInterval(() => setSecs((s) => { if (s >= 599) r.stop(); return s + 1; }), 1000);
       setRec("rec");
-    } catch {
-      setMsg("Allow the microphone to dictate, or type below.");
+    } catch (e) {
+      const name = (e as Error)?.name;
+      setMsg(name === "NotAllowedError" ? "Microphone is blocked. Click the lock icon in the address bar, allow the microphone, then try again."
+        : name === "NotFoundError" ? "No microphone found on this device. Type below instead."
+        : typeof MediaRecorder === "undefined" ? "This browser can't record audio. Use Chrome, Edge or Safari, or type below."
+        : "Couldn't start the microphone. Try again, or type below.");
     }
   }
 
