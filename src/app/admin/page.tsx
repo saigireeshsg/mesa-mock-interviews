@@ -2,8 +2,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { fmtDay, fmtTime } from "@/lib/time";
 import { JobHeader, Queue, Delta } from "@/components/job";
-import { geminiConfigured } from "@/lib/gemini";
-import { recallConfigured } from "@/lib/recall";
+import { checkKeys } from "@/lib/health";
 import { ago, type Today } from "./data";
 
 export const metadata = { title: "Today · Mesa Mock Interviews" };
@@ -12,11 +11,12 @@ const STATUS: Record<string, string> = { invited: "Link sent, form not filled", 
 
 export default async function TodayPage() {
   const { supabase } = await requireAdmin();
-  const { data } = await supabase.rpc("admin_today");
+  const [{ data }, keys] = await Promise.all([supabase.rpc("admin_today"), checkKeys()]);
   const t = data as Today;
   const w = t.week, lw = t.last_week;
   const open = t.feedback_overdue.length + t.awaiting.filter((a) => a.status !== "invited").length + t.no_slots.length;
-  const setup = [!recallConfigured() && "Recall.ai key (note-taker)", !geminiConfigured() && "Gemini key (notes and dictation)"].filter(Boolean) as string[];
+  const setup = ([["Note-taker (Recall.ai)", keys.recall], ["AI notes and dictation (Gemini)", keys.gemini]] as const)
+    .filter(([, k]) => k.state !== "ok").map(([n, k]) => `${n}: ${k.state === "missing" ? "add the key in Vercel" : k.detail}`);
 
   return (
     <>
@@ -31,7 +31,7 @@ export default async function TodayPage() {
         <Delta label="Rated useful" v={w.useful_rate} prev={lw.useful_rate} suffix="%" />
       </div>
 
-      {setup.length > 0 && <div className="alert warn">Add in Vercel to switch on: {setup.join(", ")}.</div>}
+      {setup.length > 0 && <div className="alert warn">{setup.map((x) => <div key={x}>{x}</div>)}</div>}
 
       <div className="grid2">
         <div>
