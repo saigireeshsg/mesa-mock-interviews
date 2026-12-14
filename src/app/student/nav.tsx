@@ -8,6 +8,7 @@ const LINKS = [
   ["/student", "Home", Icon.home],
   ["/student/book", "Book a mock", Icon.calendar],
   ["/student/mocks", "My mocks", Icon.clock],
+  ["/student/profile", "Profile", Icon.users],
 ] as const;
 
 export function Nav() {

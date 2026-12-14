@@ -108,11 +108,18 @@ export default async function Book({ params, searchParams }: {
                 <form action={bookAsStudent} className="bk-form">
                   <input type="hidden" name="slug" value={slug} />
                   <input type="hidden" name="slot" value={picked.id} />
-                  <label>What do you want to practise?
+                  <label>Round
                     <select name="format" required defaultValue={p.formats[0] ?? ""}>
                       {p.formats.map((f) => <option key={f} value={f}>{fmt(f)}</option>)}
                     </select>
                   </label>
+                  <label>What should {p.full_name.split(" ")[0]} push you on?
+                    <input name="focus" maxLength={500} placeholder="e.g. structuring a product case, my 'why PM' story" />
+                  </label>
+                  <label>Questions for them <span className="hint">(optional)</span>
+                    <textarea name="questions" rows={3} maxLength={1500} placeholder="Anything you want to ask about the role or how they hire" />
+                  </label>
+                  <p className="hint" style={{ margin: 0 }}>Your profile and resume go to the interviewer with the invite. <Link href="/student/profile">Check them</Link></p>
                   <button className="btn" style={{ justifyContent: "center", height: 48 }}>Confirm booking</button>
                   <p className="hint" style={{ margin: 0 }}>This uses one of your mocks for the term. Cancel at least 12 hours before so it does not count as a late cancel.</p>
                 </form>

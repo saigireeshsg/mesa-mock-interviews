@@ -6,9 +6,10 @@ import { requireAdmin, requireStudent } from "@/lib/auth";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { createMeetEvent, googleConfigured } from "@/lib/google";
 import { sentence } from "@/lib/profile-payload";
+import { env } from "@/lib/env";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
-type Booked = { id: string; interviewer_id: string; student_id: string; scheduled_at: string; duration_min: number; format: string };
+type Booked = { id: string; interviewer_id: string; student_id: string; scheduled_at: string; duration_min: number; format: string; student_focus?: string | null };
 
 /**
  * Puts the mock on a Google Calendar with a Meet link and invites both people.
@@ -30,7 +31,12 @@ async function attachMeet(s: Booked, adminId?: string) {
     const end = new Date(Date.parse(s.scheduled_at) + s.duration_min * 60e3).toISOString();
     const ev = await createMeetEvent(owner, {
       summary: `Mesa mock interview: ${st.full_name} with ${iv.full_name}`,
-      description: `Format: ${s.format.replace(/_/g, " ")}\nBooked through Mesa Mock Interviews.`,
+      description: [
+        `Round: ${s.format.replace(/_/g, " ")}`,
+        s.student_focus ? `${st.full_name.split(" ")[0]} wants to work on: ${s.student_focus}` : null,
+        `Prep for the interviewer (resume, profile, questions, past feedback): ${env.siteUrl()}/interviewer/mocks/${s.id}`,
+        `Student's view: ${env.siteUrl()}/student/mocks`,
+      ].filter(Boolean).join("\n\n"),
       start: s.scheduled_at, end,
       // Demo people never get calendar invites: their addresses are made up.
       attendees: [iv.is_demo ? null : iv.email, st.is_demo ? null : st.email].filter(Boolean) as string[],
@@ -64,7 +70,13 @@ export async function bookAsStudent(f: FormData) {
     p_slot: str(f, "slot"), p_student: me?.id, p_format: str(f, "format"),
   });
   if (error || !session) redirect(`/book/${slug}?${new URLSearchParams({ error: sentence(error?.message ?? "Could not book") })}`);
-  const meet = await attachMeet(session as Booked);
+  const booked = session as Booked;
+  const focus = str(f, "focus"), questions = str(f, "questions");
+  if (focus || questions) {
+    await supabase.rpc("set_session_prep", { p_session: booked.id, p_focus: focus, p_questions: questions });
+    booked.student_focus = focus || null;
+  }
+  const meet = await attachMeet(booked);
   revalidatePath("/student", "layout");
   redirect(`/student/mocks?ok=${encodeURIComponent(meet ? "Booked. The invite with the Meet link is in your calendar." : "Booked. The Meet link will follow on your calendar invite.")}`);
 }
