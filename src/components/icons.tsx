@@ -8,5 +8,6 @@ export const Icon = {
   grad: () => <svg {...P}><path d="M2 9l10-5 10 5-10 5z" /><path d="M6 11v5c3 2.5 9 2.5 12 0v-5" /></svg>,
   clock: () => <svg {...P}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>,
   wallet: () => <svg {...P}><rect x="3" y="6" width="18" height="14" rx="2" /><path d="M16 13h2M3 10h18" /></svg>,
+  flow: () => <svg {...P}><path d="M3 7h6l3 5 3-5h6M3 17h6l3-5M15 12l3 5h3" /></svg>,
   chart: () => <svg {...P}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>,
 };
