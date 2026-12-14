@@ -10,7 +10,8 @@ const SCHEMA = {
   type: "object",
   properties: {
     transcript: { type: "string" },
-    summary: { type: "object", properties: { covered: list, key_moments: { type: "array", items: { type: "object", properties: { at: { type: "string" }, note: { type: "string" } }, required: ["at", "note"] } } }, required: ["covered", "key_moments"] },
+    summary: { type: "object", properties: { covered: list, key_moments: { type: "array", items: { type: "object", properties: { at: { type: "string" }, note: { type: "string" } }, required: ["at", "note"] } },
+      debrief: { type: "object", properties: { given: { type: "boolean" }, at: { type: "string" }, said: list }, required: ["given", "at", "said"] } }, required: ["covered", "key_moments", "debrief"] },
     analysis: { type: "object", properties: { overall: { type: "string" }, improved: list, still_to_fix: list, fix_next: list, should_have_asked: list, strong_moments: list },
       required: ["overall", "improved", "still_to_fix", "fix_next", "should_have_asked", "strong_moments"] },
     draft: { type: "object", properties: { communication: score, structure: score, role_knowledge: score, problem_solving: score, self_presentation: score,
@@ -35,6 +36,7 @@ Return JSON:
 - transcript: the full conversation word for word, one line per turn, each starting with [MM:SS] and "Interviewer:" or "Student:". Do not clean up or summarise. Skip pure noise.
 - summary.covered: the questions and topics covered, in order, short.
 - summary.key_moments: up to 6 moments that mattered, with the MM:SS time.
+- summary.debrief: interviewers are asked to give spoken feedback in the last 10 minutes. given is true if the interviewer did; at is when it started (MM:SS, empty if not given); said lists each point they made, close to their words (verdict, what worked, what to fix).
 - analysis (written to the student, plain and kind but direct, second person):
   overall: two sentences on how it went.
   improved: which earlier fixes they visibly improved on, with evidence. Empty if none or no earlier feedback.
@@ -42,7 +44,7 @@ Return JSON:
   fix_next: the 3 most useful, specific things to fix before the next mock.
   should_have_asked: 2 to 4 sharp questions the student could have asked the interviewer, given the role and conversation.
   strong_moments: what worked, with times.
-- draft: the full scorecard, filled in so the interviewer only has to check it. Scores 1 to 4 (1 needs a lot of work, 2 developing, 3 strong, 4 exceptional) for communication (clear, concise), structure (frames before answering), role_knowledge (knows the role, product, metrics), problem_solving (sensible answers and trade-offs), self_presentation (confident, owns their story). strengths in one or two sentences, written to the student. top_fixes: exactly 3 specific actions, each under 15 words, like "Lead with the answer, then the reasons". verdict not_ready, almost or ready for this round today.
+- draft: the full scorecard, filled in so the interviewer only has to check it. If the interviewer gave a spoken debrief, it is their own judgement: take the verdict, strengths and fixes from it first, set scores to agree with it, and quote the debrief as evidence with sure true. Scores 1 to 4 (1 needs a lot of work, 2 developing, 3 strong, 4 exceptional) for communication (clear, concise), structure (frames before answering), role_knowledge (knows the role, product, metrics), problem_solving (sensible answers and trade-offs), self_presentation (confident, owns their story). strengths in one or two sentences, written to the student. top_fixes: exactly 3 specific actions, each under 15 words, like "Lead with the answer, then the reasons". verdict not_ready, almost or ready for this round today.
   evidence: one item for each of the five scores and one for the verdict. at is the MM:SS of the moment, quote is the student's own words from the transcript (under 25 words, verbatim), why is under 15 words on how it supports the score. sure is false when the call gave little to go on for that field, so the interviewer knows to look closely.
 Base everything only on what was said. If the audio is mostly silent or not an interview, say so in overall and leave lists empty.`;
 

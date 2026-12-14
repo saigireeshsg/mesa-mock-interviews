@@ -9,18 +9,22 @@ import { FeedbackForm, type Fb } from "./feedback-form";
 import { NotesView, type Notes } from "./notes";
 import { after } from "next/server";
 import { syncIfDue, recallConfigured } from "@/lib/recall";
+import { createServiceClient } from "@/lib/supabase/admin";
+import { briefFacts, buildPointers, practiceLine, whoLine, type Pointers } from "@/lib/brief";
+import { geminiConfigured } from "@/lib/gemini";
 
 export const metadata = { title: "Mock · Mock Interview Prep" };
 
 type S = {
   id: string; scheduled_at: string; duration_min: number; format: string; status: string; meeting_url: string | null;
   student_focus: string | null; student_questions: string | null; mocks_done: number; history_shared: boolean;
-  student: { full_name: string; roll_no: string; linkedin_url: string | null; program: string; cohort: string; term: number | null };
+  student: { id: string; full_name: string; roll_no: string; linkedin_url: string | null; program: string; cohort: string; term: number | null };
   career: { target_roles: string[]; target_sectors: string[]; work_experience_months: number | null; last_company: string | null; resume_path: string | null } | null;
   history: { scheduled_at: string; format: string; verdict: string; top_fixes: string[]; avg: number }[];
   feedback: (Fb & { submitted_at: string }) | null;
 };
 const VERDICT: Record<string, string> = { ready: "Ready", almost: "Almost there", not_ready: "Not ready yet" };
+const STATUS: Record<string, string> = { still: "Still showing", new: "New last time", improving: "Improving" };
 
 export default async function Mock({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -28,15 +32,27 @@ export default async function Mock({ params, searchParams }: { params: Promise<{
   const { data, error } = await supabase.rpc("interviewer_session", { p_session: id });
   if (error || !data) notFound();
   const s = data as S;
-  const { data: notes } = await supabase.from("mock_notes").select("status, error, transcript, summary, analysis, draft, ready_at, approved_at").eq("session_id", id).maybeSingle();
+  const svc = createServiceClient();
+  const [{ data: notes }, facts, { data: cached }] = await Promise.all([
+    supabase.from("mock_notes").select("status, error, transcript, summary, analysis, draft, ready_at, approved_at, audio_path").eq("session_id", id).maybeSingle(),
+    briefFacts(s.student.id, s.scheduled_at),
+    svc.from("sessions").select("iv_brief").eq("id", id).single(),
+  ]);
   if (!notes || notes.status === "uploaded") after(() => syncIfDue(s));
-  const started = Date.parse(s.scheduled_at) <= Date.now();
-  const live = s.status === "scheduled" && Date.now() < Date.parse(s.scheduled_at) + s.duration_min * 60e3;
+  const ptr = cached?.iv_brief as Pointers | null;
+  if (!ptr && s.status === "scheduled" && geminiConfigured()) after(() => buildPointers(s.id).catch(() => {}));
+  // The interviewer and the student can both play the call back; links last an hour.
+  const audio = notes?.audio_path ? (await svc.storage.from("recordings").createSignedUrl(notes.audio_path, 3600)).data?.signedUrl ?? null : null;
+  const now = Date.now();
+  const startAt = Date.parse(s.scheduled_at);
+  const endAt = startAt + s.duration_min * 60e3;
+  const wrapAt = Math.max(startAt, endAt - 10 * 60e3);
+  const started = startAt <= now;
+  const live = s.status === "scheduled" && now < endAt;
+  const phase = !started ? "before" : live && now < wrapAt ? "live" : live ? "wrap" : "after";
   const open = s.status === "scheduled" || s.status === "completed";
   const locked = Boolean(s.feedback && Date.parse(s.feedback.submitted_at) < Date.now() - 72 * 3600e3);
   const first = s.student.full_name.split(" ")[0];
-  const key = (t: string) => t.toLowerCase().replace(/[^a-z ]/g, "").split(" ").slice(0, 3).join(" ");
-  const older = new Set(s.history.slice(1).flatMap((h) => h.top_fixes.map(key)));
   const exp = s.career?.work_experience_months;
 
   return (
@@ -55,6 +71,62 @@ export default async function Mock({ params, searchParams }: { params: Promise<{
       </div>
       {sp.ok && <div className="alert ok">{sp.ok}</div>}
       {sp.error && <div className="alert err">{sp.error}</div>}
+
+      {phase === "live" && <div className="cue"><b>Debrief at {fmtTime(new Date(wrapAt).toISOString())}.</b> In the last 10 minutes, tell {first} out loud: your verdict, two things that worked, three fixes. The note-taker turns it into your scorecard.</div>}
+      {phase === "wrap" && <div className="cue now"><b>Debrief now, out loud.</b> 1. Verdict for this round today. 2. Two things that worked, with the moment. 3. The three fixes, as actions. Tap the scores below as you talk if you like; the rest fills itself from the call.</div>}
+
+      {phase === "after" && !s.feedback && open && (
+        <section className="panel recall">
+          <div className="recall-who">
+            <Avatar name={s.student.full_name} size="md" />
+            <div><b>Who was this?</b> {s.student.full_name}, {fmtDay(s.scheduled_at)} at {fmtTime(s.scheduled_at)}. {whoLine(facts, s.career?.target_roles)}{s.student_focus ? ` Wanted to be pushed on: ${s.student_focus}.` : ""}</div>
+          </div>
+          {notes?.status === "ready" ? (
+            <div className="recall-grid">
+              <div>
+                <div className="crumb">How it went</div>
+                <ul className="nl">{((notes.summary as { key_moments?: { at: string; note: string }[] } | null)?.key_moments ?? []).slice(0, 4).map((m) => <li key={m.at + m.note}><b>{m.at}</b> {m.note}</li>)}</ul>
+              </div>
+              <div>
+                {(notes.summary as { debrief?: { given: boolean; said: string[] } } | null)?.debrief?.given
+                  ? <><div className="crumb">What you told them</div><ul className="nl">{(notes.summary as { debrief: { said: string[] } }).debrief.said.slice(0, 5).map((x) => <li key={x}>{x}</li>)}</ul></>
+                  : <><div className="crumb">No spoken debrief was heard</div><p className="hint">The scorecard below is drafted from the interview itself. Check the quotes.</p></>}
+                {audio && <audio controls preload="none" src={audio} className="rec" />}
+              </div>
+            </div>
+          ) : <p className="muted">{notes?.status === "processing" ? "The call is being transcribed. Your scorecard fills in within a few minutes." : "Notes arrive a few minutes after the call ends. You can also fill the scorecard now."}</p>}
+        </section>
+      )}
+
+      {phase !== "after" && (
+        <section className="panel brief">
+          <div className="brief-top">
+            <Avatar name={s.student.full_name} size="md" />
+            <div>
+              <div className="brief-line"><b>{first}</b> · {s.student.program}, {s.student.cohort}. {whoLine(facts, s.career?.target_roles)}</div>
+              <div className="brief-line muted">{practiceLine(facts, first)}{s.history_shared && s.history[0] ? ` Last verdict: ${VERDICT[s.history[0].verdict]}.` : ""}</div>
+            </div>
+          </div>
+          <div className="brief-grid">
+            <div>
+              <div className="crumb">Slipped on last time</div>
+              {facts.faults.length ? <ul className="slips">{facts.faults.map((f) => <li key={f.theme}><b>{f.theme}</b> <span className={`chip ${f.status === "improving" ? "" : "warn"}`}>{STATUS[f.status] ?? f.status}</span>{f.quote && <div className="hint">&ldquo;{f.quote}&rdquo;</div>}</li>)}</ul>
+                : s.history_shared && s.history[0]?.top_fixes?.length ? <ul className="slips">{s.history[0].top_fixes.map((t) => <li key={t}>{t}</li>)}</ul>
+                : <p className="hint">{s.history_shared ? "Nothing on record yet. Find their baseline." : `${first} keeps earlier feedback private.`}</p>}
+            </div>
+            <div>
+              <div className="crumb">Run it like this</div>
+              {ptr ? (
+                <>
+                  <p className="opener">Open with: &ldquo;{ptr.opener}&rdquo;</p>
+                  <ol className="probes">{ptr.pointers.map((p) => <li key={p.probe}><b>{p.probe}.</b> <span className="hint">{p.why}</span><div>&ldquo;{p.ask}&rdquo;</div></li>)}</ol>
+                  <p className="hint"><b>Listen for:</b> {ptr.watch}</p>
+                </>
+              ) : <p className="hint">{geminiConfigured() ? "Pointers are being written. Refresh in a few seconds." : "Pointers appear once the AI key is set."}</p>}
+            </div>
+          </div>
+        </section>
+      )}
 
       <div className="prep">
         <section className="panel">
@@ -84,23 +156,12 @@ export default async function Mock({ params, searchParams }: { params: Promise<{
           {s.student_questions && <><div className="crumb">Their questions for you</div><p style={{ whiteSpace: "pre-wrap", marginTop: 4 }}>{s.student_questions}</p></>}
         </section>
 
-        <section className="panel">
-          <h2>Check if they have fixed these</h2>
-          {!s.history_shared ? <p className="muted">{first} has not shared earlier feedback. Score this mock on its own.</p>
-            : s.history.length ? (
-              <>
-                <ol className="fixes">{s.history[0].top_fixes.map((t) => <li key={t}><span>{t}</span>{older.has(key(t)) && <small>Also came up in an earlier mock</small>}</li>)}</ol>
-                <div className="hint">Last mock: {VERDICT[s.history[0].verdict]} · {s.history[0].avg}/4 average · {label(FORMATS, s.history[0].format)}</div>
-                {s.history.length > 1 && <div className="trail">{[...s.history].reverse().map((h) => <span key={h.scheduled_at} className={`dot ${h.verdict}`} title={VERDICT[h.verdict]} />)}<span className="hint">{s.history.length} earlier mocks</span></div>}
-              </>
-            ) : <p className="muted">No earlier feedback yet.</p>}
-        </section>
       </div>
 
       {started && (
         <section className="panel" style={{ marginBottom: 24 }}>
           <h2 style={{ marginTop: 0 }}>Notes from the call</h2>
-          {notes?.status === "ready" ? <NotesView n={notes as Notes} session={s.id} canApprove />
+          {notes?.status === "ready" ? <NotesView n={{ ...(notes as Notes), audio }} session={s.id} canApprove />
             : notes?.status === "processing" ? <p className="muted">Transcribing and analysing. This takes a minute or two.</p>
             : notes?.status === "failed" ? <p className="muted">The notes could not be made: {notes.error}</p>
             : notes?.status === "uploaded" ? <p className="muted">The recording is in. Notes appear once the Gemini key is added.</p>
@@ -110,7 +171,7 @@ export default async function Mock({ params, searchParams }: { params: Promise<{
 
       <h2 className="sec-h">Feedback</h2>
       {!open ? <div className="empty">This mock was {s.status.replace(/_/g, " ")}.</div>
-        : !started ? <div className="empty">The form opens when the mock starts.</div>
+        : phase === "before" || phase === "live" ? <div className="empty">The form opens for the last 10 minutes, at {fmtTime(new Date(wrapAt).toISOString())}, so you can score while you debrief.</div>
         : (
           <>
             {s.status === "scheduled" && !s.feedback && (

@@ -2,7 +2,8 @@ import { approveNotes } from "../actions";
 
 export type Notes = {
   status: string; error: string | null; transcript: string | null; ready_at: string | null; approved_at: string | null;
-  summary: { covered: string[]; key_moments: { at: string; note: string }[] } | null;
+  summary: { covered: string[]; key_moments: { at: string; note: string }[]; debrief?: { given: boolean; at: string; said: string[] } } | null;
+  audio?: string | null;
   analysis: { overall: string; improved: string[]; still_to_fix: string[]; fix_next: string[]; should_have_asked: string[]; strong_moments: string[] } | null;
 };
 
@@ -30,6 +31,8 @@ export function NotesView({ n, session, canApprove }: { n: Notes; session?: stri
           <L title="What worked" items={a.strong_moments} />
         </div>
       )}
+      {n.summary?.debrief?.given && n.summary.debrief.said.length > 0 && <div className="full debrief"><div className="crumb">Said in the debrief{n.summary.debrief.at ? ` (from ${n.summary.debrief.at})` : ""}</div><ul className="nl">{n.summary.debrief.said.map((x) => <li key={x}>{x}</li>)}</ul></div>}
+      {n.audio && <div className="full"><div className="crumb">Recording</div><audio controls preload="none" src={n.audio} className="rec" /></div>}
       {n.transcript && <details className="full"><summary>Full transcript</summary><pre className="transcript">{n.transcript}</pre></details>}
       {canApprove && session && a && (
         <form action={approveNotes} className="full fb-send">

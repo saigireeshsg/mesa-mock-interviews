@@ -926,3 +926,23 @@ td a.rowlink { text-decoration: none; font-weight: 600; }
 .asked { border-top: 1px solid var(--line); padding: 10px 0; } .asked summary { cursor: pointer; } .asked ol { margin: 8px 0 0; }
 .bk-approach { margin: 4px 0 0; white-space: pre-wrap; }
 .bk-push { margin-top: 14px; padding: 12px; border-radius: 12px; background: var(--hi); } .bk-push h3 { margin-top: 0; } .bk-push ul { margin: 6px 0; padding-left: 18px; }
+
+/* Interviewer brief, debrief cue and recall card */
+.brief { margin-bottom: 18px; border-left: 4px solid var(--accent, #6b5bff); }
+.brief-top { display: flex; gap: 14px; align-items: flex-start; }
+.brief-line { font-size: 15px; line-height: 1.45; }
+.brief-grid { display: grid; grid-template-columns: 1fr 1.4fr; gap: 22px; margin-top: 14px; }
+@media (max-width: 760px) { .brief-grid { grid-template-columns: 1fr; } }
+.slips { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 10px; }
+.slips .chip { margin-left: 6px; }
+.opener { margin: 6px 0 10px; font-weight: 600; }
+.probes { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 8px; }
+.probes div { margin-top: 2px; font-style: italic; }
+.cue { padding: 12px 16px; border-radius: 12px; background: #f3f1ff; margin-bottom: 16px; line-height: 1.5; }
+.cue.now { background: #fff4d6; border: 1px solid #f0c24b; }
+.recall { margin-bottom: 18px; border-left: 4px solid #f0c24b; }
+.recall-who { display: flex; gap: 14px; align-items: flex-start; line-height: 1.5; }
+.recall-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 12px; }
+@media (max-width: 760px) { .recall-grid { grid-template-columns: 1fr; } }
+audio.rec { width: 100%; margin-top: 10px; }
+.debrief { background: #fffaf0; border-radius: 10px; padding: 8px 12px; }
