@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireInterviewer } from "@/lib/auth";
 import { Avatar } from "@/components/avatar";
+import { JobHeader } from "@/components/job";
 import { fmtDay, fmtTime } from "@/lib/time";
 import { FORMATS, label } from "@/lib/taxonomy";
 
@@ -26,7 +27,8 @@ export default async function Mocks({ searchParams }: { searchParams: Promise<{ 
   const list = groups[tab];
   return (
     <>
-      <div className="head"><div><div className="crumb">Your mocks</div><h1>Mocks</h1></div></div>
+      <JobHeader crumb="Mocks" job={groups.review.length ? `${groups.review.length} scorecard${groups.review.length === 1 ? "" : "s"} to send` : "Every student has their feedback"}
+        done={groups.done.length} total={groups.done.length + groups.review.length} unit="held mocks have feedback" />
       <nav className="tabs">
         {TABS.map(([k, t]) => <Link key={k} href={`/interviewer/mocks?tab=${k}`} className={`tab ${tab === k ? "on" : ""}`}>{t} <span className="count">{groups[k].length}</span></Link>)}
       </nav>
@@ -39,11 +41,12 @@ export default async function Mocks({ searchParams }: { searchParams: Promise<{ 
                 <b>{r.student.full_name}</b> <span className="muted">· {r.student.cohort}</span>
                 <div className="muted">{label(FORMATS, r.format)} · {fmtDay(r.scheduled_at)}, {fmtTime(r.scheduled_at)}{r.student_focus ? ` · wants: ${r.student_focus}` : ""}</div>
               </div>
+              {tab === "review" && (() => { const h = Math.max(0, Math.floor((now - Date.parse(r.scheduled_at) - r.duration_min * 60e3) / 3600e3)); return <span className={`wait${h >= 24 ? " late" : ""}`}>{h >= 24 ? `Waiting ${Math.floor(h / 24)}d` : `${24 - h}h left for on-time`}</span>; })()}
               <span className="btn sm secondary">{tab === "review" ? "Give feedback" : tab === "upcoming" ? "Prep" : "Open"}</span>
             </Link>
           ))}
         </div>
-      ) : <div className="empty">{tab === "review" ? "No feedback due. Nice." : tab === "upcoming" ? "Nothing booked yet. Students book from your open times." : "Finished mocks show up here."}</div>}
+      ) : <div className="empty">{tab === "review" ? "✓ Inbox zero. Every student has their feedback." : tab === "upcoming" ? "Nothing booked yet. Students book from your open times." : "Finished mocks show up here."}</div>}
     </>
   );
 }

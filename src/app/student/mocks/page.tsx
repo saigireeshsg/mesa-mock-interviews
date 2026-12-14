@@ -5,6 +5,7 @@ import { fmtDay, fmtTime } from "@/lib/time";
 import { avgOf, fmtName, SKILLS, VERDICT, type Home, type Sess } from "../data";
 import { RateInline } from "../rate";
 import { cancelMock, savePrep } from "../actions";
+import { JobHeader } from "@/components/job";
 import { NotesView, type Notes } from "@/app/interviewer/mocks/[id]/notes";
 
 export const metadata = { title: "My mocks · Mesa Mock Interviews" };
@@ -32,10 +33,9 @@ export default async function MyMocks({ searchParams }: { searchParams: Promise<
 
   return (
     <>
-      <div className="head">
-        <div><div className="crumb">{h.cohort ? `${h.cohort.used} of ${h.cohort.quota} used this term` : "Student"}</div><h1>My mocks</h1></div>
-        <Link className="btn" href="/student/book">Book a mock</Link>
-      </div>
+      <JobHeader crumb="My mocks" job={upcoming.length ? `Prepare for your next mock` : "Book your next mock and keep the streak going"}
+        action={{ href: "/student/book", label: "Book a mock" }}
+        {...(h.cohort ? { done: h.cohort.used, total: h.cohort.quota, unit: "mocks used this term" } : {})} />
       {sp.ok && <div className="alert ok">{sp.ok}</div>}
       {sp.error && <div className="alert err">{sp.error}</div>}
 
@@ -88,8 +88,10 @@ export default async function MyMocks({ searchParams }: { searchParams: Promise<
 
 function Past({ s, notes }: { s: Sess; notes?: Notes }) {
   const f = s.feedback;
+  const fresh = f && Date.now() - Date.parse(f.submitted_at) < 3 * 86400e3;
   return (
-    <section className="panel mock">
+    <section className={`panel mock${fresh ? " fresh" : ""}`}>
+      {fresh && <span className="fresh-tag">New feedback</span>}
       <div className="mock-top">
         <Avatar name={s.interviewer.full_name} src={s.interviewer.photo_url} size="md" />
         <div className="mock-who">

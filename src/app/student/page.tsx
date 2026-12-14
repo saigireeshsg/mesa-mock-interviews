@@ -5,6 +5,9 @@ import { fmtDay, fmtTime } from "@/lib/time";
 import { avgOf, fmtName, SKILLS, VERDICT, type Home } from "./data";
 import { RateInline } from "./rate";
 import { JobHeader } from "@/components/job";
+import { Ring, Badges } from "@/components/game";
+import { Flame, Sparkle, Squiggle, Star, LoopArrow } from "@/components/doodles";
+import { studentGame } from "@/lib/game";
 
 export const metadata = { title: "Home · Mesa Mock Interviews" };
 
@@ -37,12 +40,30 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
     : left > 0 ? [verdict === "ready" ? "You're rated Ready. Book a harder round" : "Book your next mock", { href: "/student/book", label: "Find a time" }]
     : ["You've used every mock this term", undefined];
 
+  const g = studentGame(h.sessions);
+
   return (
     <>
       <JobHeader crumb={`Hi ${first}${h.cohort ? ` · ${h.cohort.name}` : ""}${target ? ` · aiming for ${target}` : ""}`} job={step[0]} action={step[1]}
         {...(h.cohort ? { done: h.cohort.used, total: h.cohort.quota, unit: `mocks used this term${window ? ` · placements open ${window}` : ""}` } : {})} />
       {sp.ok && <div className="alert ok">{sp.ok}</div>}
       {sp.error && <div className="alert err">{sp.error}</div>}
+
+      <section className="hero">
+        <Sparkle className="d1" /><Star s={18} className="d2" /><LoopArrow className="d3" />
+        <Ring value={g.readiness} label={g.done ? `${g.readiness}%` : "–"} sub="ready" />
+        <div className="hero-mid">
+          <div className="crumb">Level {g.level + 1} of 4</div>
+          <div className="hero-level">{g.levelName}<Squiggle w={140} className="u" /></div>
+          <div className="hero-stats">
+            <span><Flame lit={g.streak > 0} /> <b>{g.streak}</b> week streak</span>
+            <span><b>{g.closed}</b> fix{g.closed === 1 ? "" : "es"} closed</span>
+            <span><b>{g.done}</b> mock{g.done === 1 ? "" : "s"} with feedback</span>
+          </div>
+          {g.level < 3 && <div className="hint">Next level: {g.nextLevel}. {g.level === 0 ? "Finish one mock to get your first verdict." : "Work on the fixes below, then book again."}</div>}
+        </div>
+        <Badges list={g.badges} />
+      </section>
 
       {next ? (
         <section className="next-up">

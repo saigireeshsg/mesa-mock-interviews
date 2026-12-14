@@ -73,6 +73,8 @@ export function FeedbackForm({ session, initial, locked, fromAi = false }: { ses
   }
 
   const done = SKILLS.every(([k]) => v[k]) && v.strengths && fixes[0] && v.verdict;
+  const filled = SKILLS.filter(([k]) => v[k]).length + (v.strengths ? 1 : 0) + (fixes[0] ? 1 : 0) + (v.verdict ? 1 : 0);
+  const total = SKILLS.length + 3;
   return (
     <form action={submitFeedback} className="gform fbform">
       <input type="hidden" name="session" value={session} />
@@ -133,7 +135,15 @@ export function FeedbackForm({ session, initial, locked, fromAi = false }: { ses
           <textarea name="raw_notes" rows={5} maxLength={20000} value={notes} onChange={(e) => setNotes(e.target.value)} disabled={locked} placeholder="Raw notes or the dictation transcript" />
         </label>
       </section>
-      {!locked && <div className="fb-send"><button className="btn" disabled={!done}>Send feedback</button><span className="hint">{done ? "You can edit this for 72 hours." : "Fill the starred questions to send."}</span></div>}
+      {!locked && (
+        <div className="fb-send sticky">
+          <span className="fb-meter" aria-label={`${filled} of ${total} answered`}>
+            {Array.from({ length: total }, (_, i) => <i key={i} className={i < filled ? "on" : ""} />)}
+          </span>
+          <span className="hint">{done ? "All set. The student sees it the moment you send." : `${filled} of ${total} answered`}</span>
+          <button className="btn" disabled={!done}>{done ? "Send feedback ✓" : "Send feedback"}</button>
+        </div>
+      )}
     </form>
   );
 }

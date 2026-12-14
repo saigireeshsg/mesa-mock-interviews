@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Squiggle } from "./doodles";
 
 /** One sentence that says what this page is for, how far along it is, and the one thing to do next. */
 export function JobHeader({ crumb, job, done, total, unit, action, children }: {
@@ -11,6 +12,7 @@ export function JobHeader({ crumb, job, done, total, unit, action, children }: {
       <div className="job-text">
         <div className="crumb">{crumb}</div>
         <h1>{job}</h1>
+        <Squiggle w={96} className="job-u" />
         {pct !== null && (
           <div className="meter" aria-label={`${done} of ${total} ${unit ?? ""}`}>
             <span className="meter-bar"><i style={{ width: `${pct}%` }} /></span>

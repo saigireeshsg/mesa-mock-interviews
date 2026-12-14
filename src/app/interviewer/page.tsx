@@ -7,6 +7,9 @@ import { env } from "@/lib/env";
 import { fmtDay, fmtTime } from "@/lib/time";
 import { disconnectCalendar } from "./actions";
 import { JobHeader, Queue } from "@/components/job";
+import { Ring, Badges } from "@/components/game";
+import { Flame, Sparkle, Squiggle, Dots, LoopArrow } from "@/components/doodles";
+import { interviewerGame } from "@/lib/game";
 import { FORMATS, label } from "@/lib/taxonomy";
 
 export const metadata = { title: "Home · Mesa Mock Interviews" };
@@ -30,12 +33,14 @@ export default async function InterviewerHome({ searchParams }: { searchParams: 
     supabase.rpc("interviewer_demand"),
     supabase.from("mock_notes").select("session_id").eq("status", "ready").is("approved_at", null),
   ]);
+  const { data: fbs } = await supabase.from("feedback").select("session_id, submitted_at, source");
   const rows = (rowsData ?? []) as Row[];
   const now = Date.now();
   const due = rows.filter((r) => !r.has_feedback && Date.parse(r.scheduled_at) < now && ["scheduled", "completed"].includes(r.status));
   const soon = rows.filter((r) => r.status === "scheduled" && Date.parse(r.scheduled_at) >= now).reverse().slice(0, 5);
   const toApprove = rows.filter((r) => r.has_feedback && (notes ?? []).some((n) => n.session_id === r.id));
   const dm = (dem ?? { open_14d: 0, booked_14d: 0, waiting: 0 }) as Demand;
+  const g = interviewerGame(rows, (fbs ?? []) as { session_id: string; submitted_at: string; source: string | null }[]);
   const hrs = (iso: string, mins: number) => Math.max(0, Math.floor((now - Date.parse(iso) - mins * 60e3) / 3600e3));
   const d = (dash ?? { month_done: 0, total_done: 0, month_booked: 0, open_slots: 0, upcoming: [] }) as Dash;
   const first = me?.full_name?.split(" ")[0] ?? "there";
@@ -66,6 +71,22 @@ export default async function InterviewerHome({ searchParams }: { searchParams: 
           </ol>
         </section>
       )}
+
+      <section className="hero">
+        <Sparkle className="d1" /><Dots className="d2" /><LoopArrow className="d3" />
+        <Ring value={g.onTimePct} label={g.given ? `${g.onTimePct}%` : "–"} sub="on time" />
+        <div className="hero-mid">
+          <div className="crumb">Your impact</div>
+          <div className="hero-level">{g.helped} student{g.helped === 1 ? "" : "s"} helped<Squiggle w={140} className="u" /></div>
+          <div className="hero-stats">
+            <span><Flame lit={g.streak > 0} /> <b>{g.streak}</b> on-time streak</span>
+            <span><b>{g.given}</b> scorecard{g.given === 1 ? "" : "s"} sent</span>
+            {g.due > 0 ? <span className="owe"><b>{g.due}</b> waiting on you</span> : <span className="zero">Inbox zero</span>}
+          </div>
+          <div className="hint">{g.due ? "Feedback within 24 hours keeps your streak alive. Dictate it in about 3 minutes." : "Nothing owed. Students get feedback faster from you than most."}</div>
+        </div>
+        <Badges list={g.badges} />
+      </section>
 
       <div className="grid2">
         <div>
