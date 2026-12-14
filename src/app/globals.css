@@ -896,3 +896,7 @@ td a.rowlink { text-decoration: none; font-weight: 600; }
 .demand small { color: var(--muted); }
 .dm-bar { height: 10px; background: var(--chip); border-radius: 99px; overflow: hidden; } .dm-bar i { display: block; height: 100%; background: var(--ok); }
 .dm-n { font-size: 13px; white-space: nowrap; }
+
+/* Instant mock (test interviewers) */
+.instant { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 14px; margin-bottom: 16px; border-radius: var(--r-card); background: var(--hi); }
+.instant > div { flex: 1 1 240px; }

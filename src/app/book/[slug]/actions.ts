@@ -147,3 +147,15 @@ export async function moveMock(f: FormData) {
   revalidatePath("/student", "layout");
   redirect(`/student/mocks?ok=${encodeURIComponent(note)}`);
 }
+
+/** A student starts a 15-minute mock right now with an interviewer who takes instant mocks (used for testing). */
+export async function startNow(f: FormData) {
+  const { supabase } = await requireStudent();
+  const slug = str(f, "slug");
+  const { data, error } = await supabase.rpc("instant_session", { p_interviewer: str(f, "interviewer") });
+  if (error || !data) redirect(`/student/book/${slug}?${new URLSearchParams({ error: sentence(error?.message ?? "Could not start the mock") })}`);
+  const booked = data as Booked;
+  await attachMeet(booked);
+  revalidatePath("/student", "layout");
+  redirect(`/student/book/${slug}?done=${booked.id}`);
+}
