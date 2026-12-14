@@ -45,6 +45,12 @@ export async function cancelBot(sessionId: string) {
   await svc.from("sessions").update({ recall_bot_id: null }).eq("id", sessionId);
 }
 
+/** Cancels a bot whose mock row no longer exists (an undone booking). */
+export async function cancelBotById(botId: string) {
+  if (!recallConfigured() || !botId) return;
+  await fetch(`${base()}/bot/${botId}/`, { method: "DELETE", headers: headers() }).catch(() => {});
+}
+
 type Bot = { id: string; metadata?: { session_id?: string }; status_changes?: { code: string }[];
   recordings?: { media_shortcuts?: Record<string, { data?: { download_url?: string }; format?: string } | null> }[] };
 
