@@ -900,3 +900,10 @@ td a.rowlink { text-decoration: none; font-weight: 600; }
 /* Instant mock (test interviewers) */
 .instant { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 14px; margin-bottom: 16px; border-radius: var(--r-card); background: var(--hi); }
 .instant > div { flex: 1 1 240px; }
+.heat td, .heat th { text-align: center; } .heat td:first-child, .heat th:first-child { text-align: left; }
+.heat td.lo { background: #f6b4a6; font-weight: 700; } .heat td.mid { background: #fcd9a0; } .heat td.hi { background: #d9f99d; }
+.dom { list-style: none; padding: 0; margin: 0; }
+.dom li { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(0, 2fr); gap: 4px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.dom small { grid-column: 2; color: var(--muted); font-size: 13px; }
+.dom-bars { display: flex; flex-direction: column; gap: 3px; }
+.dom-b { display: block; height: 8px; border-radius: 99px; min-width: 2px; } .dom-b.want { background: var(--ink); } .dom-b.have { background: var(--ok); }

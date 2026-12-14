@@ -2,6 +2,25 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { JobHeader } from "@/components/job";
 import { fmtDay } from "@/lib/time";
+import { FORMATS, FUNCTIONS, label } from "@/lib/taxonomy";
+
+type Drivers = {
+  skills: ({ cohort: string; n: number } & Record<Skill, number | null>)[];
+  formats: { format: string; held: number; upcoming: number; avg: number | null; ready: number | null }[];
+  domains: { fn: string; students: number; interviewers: number; open_14d: number }[];
+  companies: { company: string; students: number; next: string | null; interviewing: number; offers: number }[];
+};
+type Skill = "communication" | "structure" | "role_knowledge" | "problem_solving" | "self_presentation";
+const SKILLS: [Skill, string][] = [["communication", "Communication"], ["structure", "Structure"], ["role_knowledge", "Role knowledge"], ["problem_solving", "Problem solving"], ["self_presentation", "Presence"]];
+
+// Students write target roles as job titles ("Product Intern"); interviewers are tagged by function. Map titles onto functions.
+const FN_WORDS: [string, RegExp][] = [
+  ["Founder's Office", /founder|chief of staff/i], ["Product", /product/i], ["Growth", /growth/i], ["Sales", /sales|business development/i],
+  ["Marketing", /marketing|brand/i], ["Strategy", /strategy|business analyst/i], ["Ops", /operation|ops\b|category|supply/i],
+  ["Finance", /financ/i], ["VC", /\bvc\b|venture|investment/i], ["Consulting", /consult/i],
+];
+const toFn = (role: string) => (FUNCTIONS as readonly string[]).includes(role) ? role : FN_WORDS.find(([, re]) => re.test(role))?.[0] ?? null;
+const heat = (v: number | null) => (v === null ? "" : v < 2.3 ? "lo" : v < 2.8 ? "mid" : "hi");
 
 export const metadata = { title: "Readiness · Mock Interview Prep" };
 
@@ -38,7 +57,23 @@ function nudge(s: St): string | null {
 
 export default async function Readiness() {
   const { supabase } = await requireAdmin();
-  const { data } = await supabase.rpc("admin_board");
+  const [{ data }, { data: dr }] = await Promise.all([supabase.rpc("admin_board"), supabase.rpc("admin_drivers")]);
+  const drivers = (dr ?? { skills: [], formats: [], domains: [], companies: [] }) as Drivers;
+  // Where students struggle: the weakest cohort x skill cell with at least 3 scorecards.
+  const cells = drivers.skills.filter((r) => r.n >= 3).flatMap((r) => SKILLS.map(([k, t]) => ({ cohort: r.cohort, skill: t, v: r[k] })))
+    .filter((c) => c.v !== null).sort((a, b) => (a.v as number) - (b.v as number));
+  const worst = cells[0];
+  // Which mock types convert worst into Ready (at least 5 with feedback).
+  const fmts = drivers.formats.filter((f) => f.ready !== null && f.held >= 5).sort((a, b) => (a.ready as number) - (b.ready as number));
+  // Demand for interviewer domains: students per function vs interviewers and open times.
+  const want: Record<string, number> = {};
+  for (const d of drivers.domains) if (d.students > 0) { const fn = toFn(d.fn); if (fn) want[fn] = (want[fn] ?? 0) + d.students; }
+  const supply = Object.fromEntries(drivers.domains.filter((d) => d.interviewers > 0).map((d) => [d.fn, d]));
+  const domains = [...new Set([...Object.keys(want), ...Object.keys(supply)])].map((fn) => ({
+    fn, students: want[fn] ?? 0, interviewers: supply[fn]?.interviewers ?? 0, open: supply[fn]?.open_14d ?? 0,
+  })).sort((a, b) => b.students - a.students || b.interviewers - a.interviewers);
+  const short = domains.filter((d) => d.students > 0).map((d) => ({ ...d, ratio: d.interviewers / d.students })).sort((a, b) => a.ratio - b.ratio)[0];
+  const maxDom = Math.max(1, ...domains.map((d) => Math.max(d.students, d.interviewers)));
   const { students, demand } = (data ?? { students: [], demand: [] }) as { students: St[]; demand: Demand[] };
   const by = (k: State) => students.filter((s) => s.state === k);
   const total = students.length || 1;
@@ -102,6 +137,61 @@ export default async function Readiness() {
           ))}
         </div>
       </section>
+
+      <section className="panel">
+        <h2 style={{ marginTop: 0 }}>{worst ? `${worst.cohort} struggles most with ${worst.skill.toLowerCase()} (${worst.v}/4)` : "Where students struggle"}</h2>
+        <p className="hint">Average interviewer score per skill over the last 60 days, out of 4. Red is below 2.3, the level where interviewers say &ldquo;developing&rdquo;. Use it to plan workshops and pick interviewers who teach that skill.</p>
+        {drivers.skills.length === 0 ? <div className="q-empty">No scorecards in the last 60 days yet.</div> : (
+          <div className="scroll"><table className="heat">
+            <thead><tr><th>Cohort</th>{SKILLS.map(([, t]) => <th key={t}>{t}</th>)}<th>Scorecards</th></tr></thead>
+            <tbody>{drivers.skills.map((r) => (
+              <tr key={r.cohort}><td><b>{r.cohort}</b></td>{SKILLS.map(([k]) => <td key={k} className={heat(r[k])}>{r[k] ?? "–"}</td>)}<td className="muted">{r.n}</td></tr>
+            ))}</tbody>
+          </table></div>
+        )}
+      </section>
+
+      <div className="lanes">
+        <section className="panel">
+          <h2 style={{ marginTop: 0 }}>{fmts[0] ? `${label(FORMATS, fmts[0].format)} mocks convert worst: ${fmts[0].ready}% rated Ready` : "Which mock types are needed"}</h2>
+          <p className="hint">Last 60 days. Ready rate is the share of scorecards that said the student would clear that round today.</p>
+          <ul className="demand">
+            {drivers.formats.map((f) => (
+              <li key={f.format}>
+                <span className="dm-who"><b>{label(FORMATS, f.format)}</b> <small>{f.held} held · {f.upcoming} booked{f.avg !== null ? ` · avg ${f.avg}/4` : ""}</small></span>
+                <span className="dm-bar"><i style={{ width: `${f.ready ?? 0}%` }} /></span>
+                <span className="dm-n">{f.ready === null ? "no scores" : `${f.ready}% Ready`}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="panel">
+          <h2 style={{ marginTop: 0 }}>{short ? (short.interviewers === 0 ? `No ${short.fn} interviewers for ${short.students} students who want ${short.fn}` : `${short.fn} is the thinnest: ${short.interviewers} interviewer${short.interviewers === 1 ? "" : "s"} for ${short.students} students`) : "Interviewer domains: demand and supply"}</h2>
+          <p className="hint">Students counted by the roles they target, interviewers by their functions. Recruit where the dark bar is longer than the green one.</p>
+          <ul className="dom">
+            {domains.map((d) => (
+              <li key={d.fn}>
+                <b>{d.fn}</b>
+                <span className="dom-bars">
+                  <span className="dom-b want" style={{ width: `${(100 * d.students) / maxDom}%` }} title={`${d.students} students`} />
+                  <span className="dom-b have" style={{ width: `${(100 * d.interviewers) / maxDom}%` }} title={`${d.interviewers} interviewers`} />
+                </span>
+                <small>{d.students} students · {d.interviewers} interviewers · {d.open} open times</small>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+
+      {drivers.companies.length > 0 && (
+        <section className="panel">
+          <h2 style={{ marginTop: 0 }}>Companies students are aiming for</h2>
+          <div className="chips">{drivers.companies.map((c) => (
+            <span key={c.company} className="chip">{c.company} · {c.students} student{c.students === 1 ? "" : "s"}{c.interviewing ? ` · ${c.interviewing} interviewing` : ""}{c.offers ? ` · ${c.offers} offer${c.offers === 1 ? "" : "s"}` : ""}{c.next ? ` · next ${fmtDay(`${c.next}T09:00:00+05:30`)}` : ""}</span>
+          ))}</div>
+        </section>
+      )}
 
       <section className="panel">
         <h2 style={{ marginTop: 0 }}>Real interviews in the next 21 days</h2>
