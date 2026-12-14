@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin, requireStudent } from "@/lib/auth";
 import { createServiceClient } from "@/lib/supabase/admin";
-import { createMeetEvent, googleConfigured, moveEvent } from "@/lib/google";
+import { createMeetEvent, googleConfigured, moveEvent, slotClashes } from "@/lib/google";
 import { sentence } from "@/lib/profile-payload";
 import { env } from "@/lib/env";
 import { cancelBot, scheduleBot } from "@/lib/recall";
@@ -101,6 +101,7 @@ export async function bookAsStudent(f: FormData) {
   const fail = (m: string) => redirect(`/student/book/${slug}?${new URLSearchParams({ slot, error: sentence(m) })}`);
   const { data: me } = await supabase.from("students").select("id, linkedin_url").eq("user_id", user.id).single();
   if (!me) fail("We could not find your student record");
+  if (await slotClashes(slot)) fail("The interviewer just got busy at that time. Please pick another time");
   const file = f.get("resume");
   if (file instanceof File && file.size > 0) {
     if (file.type !== "application/pdf") fail("Resume must be a PDF");
@@ -129,6 +130,7 @@ export async function bookAsStudent(f: FormData) {
 export async function moveMock(f: FormData) {
   const { supabase } = await requireStudent();
   const slug = str(f, "slug"), old = str(f, "session");
+  if (await slotClashes(str(f, "slot"))) redirect(`/student/book/${slug}?${new URLSearchParams({ move: old, error: "The interviewer just got busy at that time. Please pick another time." })}`);
   const { data, error } = await supabase.rpc("reschedule_session", { p_session: old, p_slot: str(f, "slot") });
   if (error || !data) redirect(`/student/book/${slug}?${new URLSearchParams({ move: old, error: sentence(error?.message ?? "Could not move it") })}`);
   const s = data as Booked & { calendar_event_id: string | null; calendar_owner: string | null };

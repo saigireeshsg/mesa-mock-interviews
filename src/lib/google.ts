@@ -164,6 +164,41 @@ export async function hideBusy<T extends { starts_at: string; ends_at: string }>
   }
 }
 
+/** Events that make the user busy (not free, not declined), with titles. For the interviewer's own view only: students never see titles. */
+export async function busyEvents(userId: string, from: string, to: string) {
+  const at = await accessTokenFor(userId);
+  const p = new URLSearchParams({ timeMin: from, timeMax: to, singleEvents: "true", orderBy: "startTime", maxResults: "250" });
+  const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${p}`, { headers: { authorization: `Bearer ${at}` } });
+  if (!res.ok) throw new Error(`Google Calendar error ${res.status}`);
+  type E = { status?: string; summary?: string; transparency?: string; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string };
+    attendees?: { self?: boolean; responseStatus?: string }[] };
+  const items = ((await res.json()).items ?? []) as E[];
+  return items
+    .filter((e) => e.status !== "cancelled" && e.transparency !== "transparent" && !e.attendees?.some((a) => a.self && a.responseStatus === "declined"))
+    .map((e) => ({
+      title: e.summary?.trim() || "Busy",
+      // All-day events: whole IST day.
+      start: e.start?.dateTime ?? `${e.start?.date}T00:00:00+05:30`,
+      end: e.end?.dateTime ?? `${e.end?.date}T00:00:00+05:30`,
+    }));
+}
+
+/** True when a slot now clashes with the interviewer's Google Calendar. Fails open (false) if Google can't be read. */
+export async function slotClashes(slotId: string) {
+  if (!googleConfigured()) return false;
+  try {
+    const svc = createServiceClient();
+    const { data: s } = await svc.from("availability_slots").select("starts_at, ends_at, interviewers(user_id)").eq("id", slotId).single();
+    const iv = (Array.isArray(s?.interviewers) ? s?.interviewers[0] : s?.interviewers) as { user_id: string | null } | null | undefined;
+    if (!s || !iv?.user_id) return false;
+    const busy = await freeBusy(iv.user_id, s.starts_at, s.ends_at);
+    const a = Date.parse(s.starts_at), z = Date.parse(s.ends_at);
+    return busy.some((b) => a < Date.parse(b.end) && z > Date.parse(b.start));
+  } catch {
+    return false;
+  }
+}
+
 /** Adds a line to an existing event and re-sends it, so every attendee gets an email from Google. */
 export async function notifyEvent(userId: string, eventId: string, line: string) {
   const at = await accessTokenFor(userId);

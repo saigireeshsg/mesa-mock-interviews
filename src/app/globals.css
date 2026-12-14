@@ -860,3 +860,18 @@ td a.rowlink { text-decoration: none; font-weight: 600; }
 .proof b { margin-right: 4px; font-variant-numeric: tabular-nums; }
 .proof.unsure { border-left-color: #d97706; }
 .chip.warn { background: #fde7c2; color: #7a4100; height: 20px; margin: 0 6px 0 0; }
+
+/* Interviewer hours: open times hidden because they clash with the interviewer's own calendar */
+.ma-row.clash { background: #fff7e8; }
+.ma-row.clash .ma-state { display: flex; flex-direction: column; }
+.ma-row.clash .ma-state small { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.ma-cal-state { margin-top: 8px; }
+
+/* Interviewer Mocks: the steps after a call */
+.pipe { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; font-size: 13px; color: var(--muted); }
+.pipe li { display: inline-flex; align-items: center; gap: 6px; }
+.pipe li i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--line-2); flex: none; }
+.pipe li.d { color: var(--ink); } .pipe li.d i { background: var(--ok); border-color: var(--ok); }
+.pipe li.n { color: var(--ink); font-weight: 600; } .pipe li.n i { border-color: #d97706; background: #fde7c2; }
+.pipe li.x { color: var(--warn); } .pipe li.x i { border-color: var(--warn); }
+.pipe-l { margin-top: 4px; font-size: 14px; color: var(--ink-2); }
