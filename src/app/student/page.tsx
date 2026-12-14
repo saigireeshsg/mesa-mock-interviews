@@ -61,7 +61,7 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
   const targets = (tg ?? []) as Target[];
   const orgs = await orgsFor(supabase, [], targets.map((t) => t.company));
   const coach = (cc?.data ?? null) as Coach | null;
-  if (me && done.length && cc?.feedback_count !== done.length && geminiConfigured()) after(() => buildCoach(me.id).catch(() => null));
+  if (me && done.length && (cc?.feedback_count !== done.length || (cc?.data as Coach | null)?.v !== 2) && geminiConfigured()) after(() => buildCoach(me.id).catch(() => null));
   const trend = done.map((s, i) => ({ label: `#${i + 1}`, value: avgOf(s.feedback!), verdict: s.feedback!.verdict, round: fmtName(s.format).split(" ")[0] }));
   const roundAvg = (r: string) => { const m = done.filter((s) => s.format === r); return m.length ? m.reduce((a, s) => a + avgOf(s.feedback!), 0) / m.length : null; };
   const SK = Object.fromEntries(SKILLS) as Record<string, string>;

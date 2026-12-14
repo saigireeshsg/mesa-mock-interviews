@@ -48,6 +48,12 @@ export async function BookingView({ slug, sp, inPortal = false, moving }: { slug
     if (slots.length) slots = await hideBusy(iv?.user_id ?? null, slots);
   }
   const picked = slots.find((s) => s.id === sp.slot);
+  // For a student: their open mistakes, so the page can say what to ask this interviewer to push on.
+  let pushOn: { theme: string; skill: string }[] = [];
+  if (student) {
+    const { data: cc } = await supabase.from("student_coach").select("data").maybeSingle();
+    pushOn = (((cc?.data as { mistakes?: { theme: string; skill: string; status?: string }[] } | null)?.mistakes) ?? []).filter((m) => m.status !== "fixed").slice(0, 3);
+  }
   const fmt = (k: string) => FORMATS.find(([v]) => v === k)?.[1] ?? k.replace(/_/g, " ");
 
   // The student's own details for the "check your details" step.
@@ -87,7 +93,15 @@ export async function BookingView({ slug, sp, inPortal = false, moving }: { slug
             {[p.designation, p.organisation].filter(Boolean).join(" at ")}
           </p>
           {p.headline && <p style={{ margin: "10px 0 0" }}>{p.headline}</p>}
-          <div className="bk-meta"><span className="chip">{p.session_length_min} min</span><span className="chip">Google Meet</span></div>
+          <div className="bk-meta"><span className="chip">{p.session_length_min} min</span><span className="chip">Google Meet</span>{instant && <span className="chip">Instant mocks</span>}</div>
+          {p.interview_approach && <><h3>How {p.full_name.split(" ")[0]} interviews</h3><p className="bk-approach">{p.interview_approach}</p></>}
+          {pushOn.length > 0 && (
+            <div className="bk-push">
+              <h3>Ask {p.full_name.split(" ")[0]} to push you on</h3>
+              <ul>{pushOn.map((m) => <li key={m.theme}>{m.theme}</li>)}</ul>
+              <span className="hint">Your open fixes. Paste one into &ldquo;what to push on&rdquo; when you book.</span>
+            </div>
+          )}
           {p.formats.length > 0 && <><h3>Formats</h3><div>{p.formats.map((f) => <span className="chip" key={f}>{fmt(f)}</span>)}</div></>}
           {p.target_companies.length > 0 && <><h3>Good fit for</h3><div>{p.target_companies.map((c) => <span className="tag fit" key={c}>{c}</span>)}</div></>}
           {(p.past_companies ?? []).length > 0 && <><h3>Previously</h3><OrgList names={p.past_companies} orgs={p.orgs ?? {}} /></>}
