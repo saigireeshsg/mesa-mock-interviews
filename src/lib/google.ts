@@ -183,3 +183,26 @@ export async function moveEvent(userId: string, eventId: string, start: string, 
   });
   if (!res.ok) throw new Error((await res.json()).error?.message ?? "Could not move the calendar event");
 }
+
+/** Diagnostics for one booked Meet: can we create open spaces, and who is on the event. No tokens leave the server. */
+export async function meetCheck(userId: string, eventId: string | null) {
+  const at = await accessTokenFor(userId);
+  const sp = await fetch("https://meet.googleapis.com/v2/spaces", {
+    method: "POST", headers: { authorization: `Bearer ${at}`, "content-type": "application/json" },
+    body: JSON.stringify({ config: { accessType: "OPEN", entryPointAccess: "ALL" } }),
+  });
+  const spJson = await sp.json().catch(() => ({}));
+  let event: unknown = null;
+  if (eventId) {
+    const ev = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`, { headers: { authorization: `Bearer ${at}` } });
+    const e = await ev.json().catch(() => ({}));
+    event = ev.ok
+      ? { status: e.status, hangoutLink: e.hangoutLink, conference: e.conferenceData?.conferenceSolution?.key?.type, organizer: e.organizer?.email, guestsCanModify: e.guestsCanModify,
+          attendees: (e.attendees ?? []).map((a: { email: string; responseStatus: string }) => ({ email: a.email, rsvp: a.responseStatus })) }
+      : { error: e.error?.message ?? ev.status };
+  }
+  let space: unknown = null;
+  if (sp.ok && spJson.name) space = { ok: true, accessType: spJson.config?.accessType };
+  else space = { ok: false, status: sp.status, error: spJson.error?.message ?? null, reason: spJson.error?.details?.[0]?.reason ?? null };
+  return { openSpaceTest: space, event };
+}
