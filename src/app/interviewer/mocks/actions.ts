@@ -55,3 +55,18 @@ export async function approveNotes(f: FormData) {
   revalidatePath("/interviewer", "layout");
   back(id, error ? { error: sentence(error.message) } : { ok: "Sent to the student." });
 }
+
+/** Swaps the mock's Meet for an open link (no admitting). Only for the interviewer's own mock. */
+export async function openMeet(f: FormData) {
+  const { supabase } = await requireInterviewer();
+  const id = str(f, "session");
+  const { data } = await supabase.rpc("interviewer_session", { p_session: id });
+  if (!data) back(id, { error: "That mock is not yours." });
+  let q: Record<string, string>;
+  try {
+    const url = await (await import("@/lib/recall")).upgradeToOpenMeet(id);
+    q = url ? { ok: "New open link sent to both of you. Nobody has to be admitted now." } : { error: "Google would not create an open link yet. Admit the student from the Meet people panel for now." };
+  } catch (e) { q = { error: (e as Error).message }; }
+  revalidatePath("/interviewer", "layout");
+  back(id, q);
+}

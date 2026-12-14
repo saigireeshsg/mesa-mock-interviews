@@ -23,7 +23,7 @@ export default async function MyMocks({ searchParams }: { searchParams: Promise<
   const { data: nd } = await supabase.rpc("student_notes");
   const notes = (nd ?? {}) as Record<string, Notes>;
   const now = Date.now();
-  const upcoming = h.sessions.filter((s) => s.status === "scheduled" && Date.parse(s.scheduled_at) > now).reverse();
+  const upcoming = h.sessions.filter((s) => s.status === "scheduled" && Date.parse(s.scheduled_at) + s.duration_min * 60e3 > now).reverse(); // stays until the mock ends, so Join works mid-mock
   const past = h.sessions.filter((s) => !upcoming.includes(s));
   const { data: pd } = upcoming.length
     ? await supabase.from("sessions").select("id, student_focus, student_questions").in("id", upcoming.map((u) => u.id))

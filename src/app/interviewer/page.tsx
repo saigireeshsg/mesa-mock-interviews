@@ -36,8 +36,9 @@ export default async function InterviewerHome({ searchParams }: { searchParams: 
   const { data: fbs } = await supabase.from("feedback").select("session_id, submitted_at, source");
   const rows = (rowsData ?? []) as Row[];
   const now = Date.now();
-  const due = rows.filter((r) => !r.has_feedback && Date.parse(r.scheduled_at) < now && ["scheduled", "completed"].includes(r.status));
-  const soon = rows.filter((r) => r.status === "scheduled" && Date.parse(r.scheduled_at) >= now).reverse().slice(0, 5);
+  const end = (r: Row) => Date.parse(r.scheduled_at) + r.duration_min * 60e3;
+  const due = rows.filter((r) => !r.has_feedback && end(r) < now && ["scheduled", "completed"].includes(r.status));
+  const soon = rows.filter((r) => r.status === "scheduled" && end(r) >= now).reverse().slice(0, 5);
   const toApprove = rows.filter((r) => r.has_feedback && (notes ?? []).some((n) => n.session_id === r.id));
   const dm = (dem ?? { open_14d: 0, booked_14d: 0, waiting: 0 }) as Demand;
   const g = interviewerGame(rows, (fbs ?? []) as { session_id: string; submitted_at: string; source: string | null }[]);

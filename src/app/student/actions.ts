@@ -36,3 +36,23 @@ export async function savePrep(f: FormData) {
   revalidatePath("/student", "layout");
   redirect(`/student/mocks?${error ? `error=${encodeURIComponent(sentence(error.message))}` : "ok=Sent. Your interviewer sees it on their prep page."}`);
 }
+
+/** Builds the AI prep kit for one of the student's upcoming mocks. */
+export async function buildKit(f: FormData) {
+  const { supabase, user } = await requireStudent();
+  const id = String(f.get("session") ?? "");
+  const back = String(f.get("back") ?? "/student");
+  const [{ data: home }, { data: me }] = await Promise.all([
+    supabase.rpc("student_home"),
+    supabase.from("students").select("id").eq("user_id", user.id).single(),
+  ]);
+  const mine = (home as { sessions: { id: string; status: string }[] } | null)?.sessions.some((s) => s.id === id && s.status === "scheduled");
+  let q = "ok=Your prep kit is ready.";
+  if (!mine || !me) q = "error=That mock is not yours or is no longer booked.";
+  else {
+    try { await (await import("@/lib/prepkit")).buildPrepKit(id, me.id); }
+    catch (e) { q = `error=${encodeURIComponent(`Could not build the prep kit: ${(e as Error).message}`)}`; }
+  }
+  revalidatePath("/student", "layout");
+  redirect(`${back}${back.includes("?") ? "&" : "?"}${q}#kit`);
+}

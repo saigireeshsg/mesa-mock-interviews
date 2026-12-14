@@ -4,7 +4,7 @@ import { requireInterviewer } from "@/lib/auth";
 import { Avatar } from "@/components/avatar";
 import { fmtDay, fmtTime } from "@/lib/time";
 import { FORMATS, label } from "@/lib/taxonomy";
-import { markNoShow, openResume } from "../actions";
+import { markNoShow, openMeet, openResume } from "../actions";
 import { FeedbackForm, type Fb } from "./feedback-form";
 import { NotesView, type Notes } from "./notes";
 import { after } from "next/server";
@@ -31,6 +31,7 @@ export default async function Mock({ params, searchParams }: { params: Promise<{
   const { data: notes } = await supabase.from("mock_notes").select("status, error, transcript, summary, analysis, draft, ready_at, approved_at").eq("session_id", id).maybeSingle();
   if (!notes || notes.status === "uploaded") after(() => syncIfDue(s));
   const started = Date.parse(s.scheduled_at) <= Date.now();
+  const live = s.status === "scheduled" && Date.now() < Date.parse(s.scheduled_at) + s.duration_min * 60e3;
   const open = s.status === "scheduled" || s.status === "completed";
   const locked = Boolean(s.feedback && Date.parse(s.feedback.submitted_at) < Date.now() - 72 * 3600e3);
   const first = s.student.full_name.split(" ")[0];
@@ -45,7 +46,12 @@ export default async function Mock({ params, searchParams }: { params: Promise<{
           <div className="crumb"><Link href="/interviewer/mocks">Mocks</Link> · {label(FORMATS, s.format)} · {fmtDay(s.scheduled_at)}, {fmtTime(s.scheduled_at)}</div>
           <h1>{s.student.full_name}</h1>
         </div>
-        {s.meeting_url && !started && <a className="btn" href={s.meeting_url} target="_blank" rel="noreferrer">Join Meet</a>}
+        {s.meeting_url && live && (
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <form action={openMeet}><input type="hidden" name="session" value={s.id} /><button className="btn ghost sm" title="Student stuck waiting to be let in? This swaps in a link nobody has to be admitted to, and updates both invites.">Student can&apos;t get in?</button></form>
+            <a className={`btn${started ? " live" : ""}`} href={s.meeting_url} target="_blank" rel="noreferrer">{started ? "Join now" : "Join Meet"}</a>
+          </div>
+        )}
       </div>
       {sp.ok && <div className="alert ok">{sp.ok}</div>}
       {sp.error && <div className="alert err">{sp.error}</div>}

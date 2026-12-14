@@ -8,6 +8,8 @@ import { JobHeader } from "@/components/job";
 import { Ring, Badges } from "@/components/game";
 import { Flame, Sparkle, Squiggle, Star, LoopArrow } from "@/components/doodles";
 import { studentGame } from "@/lib/game";
+import { prepKits } from "@/lib/prepkit";
+import { Kit } from "./kit";
 
 export const metadata = { title: "Home · Mock Interview Prep" };
 
@@ -19,7 +21,7 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
   const first = h.student.full_name.split(" ")[0];
   const target = h.career?.target_roles?.[0] ?? null;
   const now = Date.now();
-  const upcoming = h.sessions.filter((s) => s.status === "scheduled" && Date.parse(s.scheduled_at) > now).reverse();
+  const upcoming = h.sessions.filter((s) => s.status === "scheduled" && Date.parse(s.scheduled_at) + s.duration_min * 60e3 > now).reverse(); // stays until the mock ends, so Join works mid-mock
   const done = h.sessions.filter((s) => s.feedback).reverse(); // oldest first
   const next = upcoming[0];
   const latest = done.slice(-2);
@@ -41,6 +43,8 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
     : ["You've used every mock this term", undefined];
 
   const g = studentGame(h.sessions);
+  const kits = next ? await prepKits([next.id]) : {};
+  const soon = next ? Date.parse(next.scheduled_at) - now < 15 * 60e3 : false;
 
   return (
     <>
@@ -76,7 +80,10 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
               {next.interviewer.interview_approach && <div className="nu-prep">How it runs: {next.interviewer.interview_approach}</div>}
             </div>
           </div>
-          {next.meeting_url ? <a className="btn" href={next.meeting_url} target="_blank" rel="noreferrer">Join Meet</a> : <span className="hint">Meet link comes with the calendar invite</span>}
+          <div className="nu-join">
+            {next.meeting_url ? <a className={`btn${soon ? " live" : ""}`} href={next.meeting_url} target="_blank" rel="noreferrer">{soon ? "Join now" : "Join Meet"}</a> : <span className="hint">Meet link comes with the calendar invite</span>}
+            {next.meeting_url && <span className="hint">Open it signed in to Google as {h.student.email}</span>}
+          </div>
         </section>
       ) : (
         <section className="empty-hero">
@@ -84,6 +91,8 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
           {left > 0 && <Link className="btn" href="/student/book">Find a time</Link>}
         </section>
       )}
+
+      {next && <Kit session={next.id} kit={kits[next.id] ?? null} back="/student" who={next.interviewer.full_name.split(" ")[0]} />}
 
       {toRate && (
         <section className="panel rate-card">

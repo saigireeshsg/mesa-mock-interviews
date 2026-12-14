@@ -8,7 +8,7 @@ const BASE = "https://generativelanguage.googleapis.com/v1beta";
 export const geminiConfigured = () => Boolean(process.env.GEMINI_API_KEY);
 const model = () => process.env.GEMINI_MODEL || "gemini-4-hydrogen";
 
-export type Part = { type: "text"; text: string } | { type: "audio"; data: string; mime_type: string } | { type: "audio"; uri: string; mime_type: string };
+export type Part = { type: "text"; text: string } | { type: "document"; data: string; mime_type: string } | { type: "audio"; data: string; mime_type: string } | { type: "audio"; uri: string; mime_type: string };
 
 /** Pulls the model's text out of the response, whatever envelope the API revision uses. */
 function textOf(j: Record<string, unknown>): string {
