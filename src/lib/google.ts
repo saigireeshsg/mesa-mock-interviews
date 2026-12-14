@@ -8,6 +8,8 @@ export const GOOGLE_SCOPES = [
   "email",
   "https://www.googleapis.com/auth/calendar.events",
   "https://www.googleapis.com/auth/calendar.freebusy",
+  // Lets us create the Meet ourselves with "open" access, so the student, interviewer and note-taker join without knocking.
+  "https://www.googleapis.com/auth/meetings.space.created",
 ];
 
 export const googleConfigured = () =>
@@ -94,8 +96,24 @@ export async function upcomingEvents(userId: string, max = 5) {
 }
 
 /** Creates a calendar event with a Google Meet link and emails the attendees. Used by booking. */
+/** A Meet space where anyone with the link joins straight in. Null when the Meet API is off or the scope was not granted. */
+async function openMeetSpace(at: string): Promise<{ uri: string; code: string } | null> {
+  const res = await fetch("https://meet.googleapis.com/v2/spaces", {
+    method: "POST",
+    headers: { authorization: `Bearer ${at}`, "content-type": "application/json" },
+    body: JSON.stringify({ config: { accessType: "OPEN", entryPointAccess: "ALL" } }),
+  }).catch(() => null);
+  if (!res?.ok) return null;
+  const j = await res.json();
+  return j.meetingUri && j.meetingCode ? { uri: j.meetingUri, code: j.meetingCode } : null;
+}
+
 export async function createMeetEvent(userId: string, ev: { summary: string; description?: string; start: string; end: string; attendees: string[] }) {
   const at = await accessTokenFor(userId);
+  const open = await openMeetSpace(at);
+  const conferenceData = open
+    ? { conferenceSolution: { key: { type: "hangoutsMeet" } }, conferenceId: open.code, entryPoints: [{ entryPointType: "video", uri: open.uri, label: open.uri.replace("https://", "") }] }
+    : { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } } };
   const res = await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events?conferenceDataVersion=1&sendUpdates=all", {
     method: "POST",
     headers: { authorization: `Bearer ${at}`, "content-type": "application/json" },
@@ -105,13 +123,13 @@ export async function createMeetEvent(userId: string, ev: { summary: string; des
       start: { dateTime: ev.start, timeZone: "Asia/Kolkata" },
       end: { dateTime: ev.end, timeZone: "Asia/Kolkata" },
       attendees: ev.attendees.map((email) => ({ email })),
-      conferenceData: { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } } },
+      conferenceData,
       reminders: { useDefault: false, overrides: [{ method: "email", minutes: 1440 }, { method: "popup", minutes: 60 }] },
     }),
   });
   const json = await res.json();
   if (!res.ok) throw new Error(json.error?.message ?? "Could not create the calendar event");
-  return { eventId: json.id as string, meetUrl: (json.hangoutLink ?? null) as string | null };
+  return { eventId: json.id as string, meetUrl: (json.hangoutLink ?? open?.uri ?? null) as string | null, open: Boolean(open) };
 }
 
 /** Busy blocks on the user's primary calendar between two instants. Used to hide clashing slots. */

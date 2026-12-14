@@ -58,7 +58,6 @@ export default async function MyMocks({ searchParams }: { searchParams: Promise<
                 {s.meeting_url ? <a className="btn" href={s.meeting_url} target="_blank" rel="noreferrer">Join Meet</a> : <span className="hint">Meet link comes with the invite</span>}
               </div>
               {s.interviewer.interview_approach && <p className="nu-prep">How it runs: {s.interviewer.interview_approach}</p>}
-              {s.meeting_url && <p className="hint" style={{ margin: "6px 0 0" }}>The Meet is on your calendar, so you are the host. Admit your interviewer and &ldquo;Mesa Notetaker&rdquo; when they ask to join, and stay till the end so the notes are complete.</p>}
               <form action={savePrep} className="prep-edit">
                 <input type="hidden" name="session" value={s.id} />
                 <label><span>What should {s.interviewer.full_name.split(" ")[0]} push you on?</span>

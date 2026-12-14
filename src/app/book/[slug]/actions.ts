@@ -21,27 +21,33 @@ async function attachMeet(s: Booked, adminId?: string) {
   const svc = createServiceClient();
   const [{ data: iv }, { data: st }] = await Promise.all([
     svc.from("interviewers").select("full_name, email, user_id, is_demo").eq("id", s.interviewer_id).single(),
-    svc.from("students").select("full_name, email, is_demo").eq("id", s.student_id).single(),
+    svc.from("students").select("full_name, email, is_demo, career_profiles(resume_path)").eq("id", s.student_id).single(),
   ]);
   if (!iv || !st) return false;
-  // The student's own Google Calendar creates the Meet and emails the invite to the interviewer, which blocks their calendar.
-  // Fallbacks, for students who signed in with a password: the interviewer's calendar, then the placement team's.
+  // Calendly-style: the event lives on the interviewer's calendar and the student is invited, so it blocks both.
+  // If the interviewer has not connected Google, the student's calendar hosts it, then the placement team's.
   const { data: stUser } = await svc.from("students").select("user_id").eq("id", s.student_id).single();
   const { data: admins } = await svc.from("profiles").select("id").eq("role", "admin");
-  const order = [stUser?.user_id, iv.user_id, adminId, ...(admins ?? []).map((a) => a.id as string)].filter(Boolean) as string[];
+  const order = [iv.user_id, stUser?.user_id, adminId, ...(admins ?? []).map((a) => a.id as string)].filter(Boolean) as string[];
   const { data: conns } = await svc.from("calendar_connections").select("user_id").in("user_id", order);
   const owner = order.find((o) => conns?.some((c) => c.user_id === o));
   if (!owner) return false;
   try {
     const end = new Date(Date.parse(s.scheduled_at) + s.duration_min * 60e3).toISOString();
+    // The resume rides along in the invite as a link that works until a day after the mock.
+    const cp = st.career_profiles as unknown as { resume_path: string | null } | { resume_path: string | null }[] | null;
+    const resumePath = (Array.isArray(cp) ? cp[0] : cp)?.resume_path;
+    const ttl = Math.max(3600, Math.round((Date.parse(end) - Date.now()) / 1000) + 86400);
+    const resume = resumePath ? (await svc.storage.from("resumes").createSignedUrl(resumePath, ttl)).data?.signedUrl : null;
     const ev = await createMeetEvent(owner, {
       summary: `Mesa mock interview: ${st.full_name} with ${iv.full_name}`,
       description: [
         `Round: ${s.format.replace(/_/g, " ")}`,
         s.student_focus ? `${st.full_name.split(" ")[0]} wants to work on: ${s.student_focus}` : null,
+        resume ? `${st.full_name.split(" ")[0]}'s resume: ${resume}` : null,
         `Prep for the interviewer (resume, profile, questions, past feedback): ${env.siteUrl()}/interviewer/mocks/${s.id}`,
         `Student's view: ${env.siteUrl()}/student/mocks`,
-        `Mesa Notetaker joins to transcribe, so you both get notes after the call. Whoever hosts the Meet (usually the student) should admit it when it asks to join.`,
+        `Mesa Notetaker joins on its own to transcribe, so you both get notes after the call.`,
       ].filter(Boolean).join("\n\n"),
       start: s.scheduled_at, end,
       // Demo people never get calendar invites: their addresses are made up.

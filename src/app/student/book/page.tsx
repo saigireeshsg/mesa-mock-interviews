@@ -29,7 +29,7 @@ export default async function BookMock({ searchParams }: { searchParams: Promise
       </div>
       {!cal && (
         <section className="empty-hero">
-          <div><b>Connect your Google Calendar first.</b> <span className="muted">Your booking creates the Google Meet and sends the invite to your interviewer.</span></div>
+          <div><b>Connect your Google Calendar.</b> <span className="muted">So your mocks land on your calendar, and so we can create the Meet if your interviewer has not connected theirs.</span></div>
           <a className="btn" href="/api/google/connect">Connect</a>
         </section>
       )}
