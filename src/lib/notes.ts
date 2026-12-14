@@ -14,7 +14,12 @@ const SCHEMA = {
     analysis: { type: "object", properties: { overall: { type: "string" }, improved: list, still_to_fix: list, fix_next: list, should_have_asked: list, strong_moments: list },
       required: ["overall", "improved", "still_to_fix", "fix_next", "should_have_asked", "strong_moments"] },
     draft: { type: "object", properties: { communication: score, structure: score, role_knowledge: score, problem_solving: score, self_presentation: score,
-      strengths: { type: "string" }, top_fixes: list, verdict: { type: "string", enum: ["not_ready", "almost", "ready"] } } },
+      strengths: { type: "string" }, top_fixes: list, verdict: { type: "string", enum: ["not_ready", "almost", "ready"] },
+      evidence: { type: "array", items: { type: "object", properties: {
+        field: { type: "string", enum: ["communication", "structure", "role_knowledge", "problem_solving", "self_presentation", "verdict"] },
+        at: { type: "string" }, quote: { type: "string" }, why: { type: "string" }, sure: { type: "boolean" } },
+        required: ["field", "at", "quote", "why", "sure"] } } },
+      required: ["communication", "structure", "role_knowledge", "problem_solving", "self_presentation", "strengths", "top_fixes", "verdict", "evidence"] },
   },
   required: ["transcript", "summary", "analysis", "draft"],
 };
@@ -37,7 +42,8 @@ Return JSON:
   fix_next: the 3 most useful, specific things to fix before the next mock.
   should_have_asked: 2 to 4 sharp questions the student could have asked the interviewer, given the role and conversation.
   strong_moments: what worked, with times.
-- draft: a suggested scorecard for the interviewer to check. Scores 1 to 4 (1 needs a lot of work, 2 developing, 3 strong, 4 exceptional). strengths in one or two sentences. top_fixes up to 3. verdict not_ready, almost or ready.
+- draft: the full scorecard, filled in so the interviewer only has to check it. Scores 1 to 4 (1 needs a lot of work, 2 developing, 3 strong, 4 exceptional) for communication (clear, concise), structure (frames before answering), role_knowledge (knows the role, product, metrics), problem_solving (sensible answers and trade-offs), self_presentation (confident, owns their story). strengths in one or two sentences, written to the student. top_fixes: exactly 3 specific actions, each under 15 words, like "Lead with the answer, then the reasons". verdict not_ready, almost or ready for this round today.
+  evidence: one item for each of the five scores and one for the verdict. at is the MM:SS of the moment, quote is the student's own words from the transcript (under 25 words, verbatim), why is under 15 words on how it supports the score. sure is false when the call gave little to go on for that field, so the interviewer knows to look closely.
 Base everything only on what was said. If the audio is mostly silent or not an interview, say so in overall and leave lists empty.`;
 
 /** Transcribes and analyses an uploaded recording, saves the notes and emails both people via the calendar invite. */
@@ -84,7 +90,7 @@ export async function processRecording(sessionId: string) {
   if (googleConfigured() && s.calendar_event_id && s.calendar_owner) {
     try {
       await notifyEvent(s.calendar_owner, s.calendar_event_id,
-        `Notes from this mock are ready. Interviewer: ${env.siteUrl()}/interviewer/mocks/${s.id} · Student: ${env.siteUrl()}/student/mocks?tab=past`);
+        `Notes from this mock are ready. Interviewer: your scorecard is already filled in from the call, check and send it in 2 minutes: ${env.siteUrl()}/interviewer/mocks/${s.id} · Student: ${env.siteUrl()}/student/mocks?tab=past`);
       await svc.from("mock_notes").update({ notified_at: new Date().toISOString() }).eq("session_id", sessionId);
     } catch { /* notes are saved; the email is a nice-to-have */ }
   }

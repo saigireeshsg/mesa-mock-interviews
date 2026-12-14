@@ -852,3 +852,11 @@ td a.rowlink { text-decoration: none; font-weight: 600; }
 .focus-next .crumb { color: var(--hi); }
 @media (max-width: 760px) { .seg { grid-template-columns: 1fr 1fr; } .seg a span { display: none; } .stages li { font-size: 11px; padding: 5px 2px; } }
 .trend .ready-t { fill: #4d7c0f; font-weight: 600; }
+
+/* Zero-typing scorecard: AI-filled answers with the call's own words behind them */
+.gform .panel.approve { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; border: 2px solid var(--ink); }
+.gform .panel.approve > div { flex: 1 1 260px; }
+.proof { margin: 8px 0 10px; padding: 8px 10px; border-left: 3px solid var(--line, #d9d9d9); background: var(--chip); border-radius: 6px; font-size: 14px; line-height: 1.45; }
+.proof b { margin-right: 4px; font-variant-numeric: tabular-nums; }
+.proof.unsure { border-left-color: #d97706; }
+.chip.warn { background: #fde7c2; color: #7a4100; height: 20px; margin: 0 6px 0 0; }
