@@ -25,7 +25,7 @@ export async function proxy(request: NextRequest) {
   if (!data?.claims && area) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
-    url.search = `?role=${area}&next=${encodeURIComponent(path)}`;
+    url.search = `?role=${area}&next=${encodeURIComponent(path + request.nextUrl.search)}`;
     return NextResponse.redirect(url);
   }
   return response;

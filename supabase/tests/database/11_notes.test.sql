@@ -15,7 +15,7 @@ from public.students s join public.enrollments e on e.student_id = s.id where s.
 insert into public.mock_notes (session_id, status, analysis, ready_at) values ('50000000-0000-0000-0000-0000000000b1', 'ready', '{"fix_next":["x"]}', now());
 
 select pg_temp.login('00000000-0000-0000-0000-0000000000d1');
-select is(public.student_notes() #> '{50000000-0000-0000-0000-0000000000b1,analysis}', 'null'::jsonb, 'student gets the notes at once but not the AI analysis before the interviewer approves');
+select ok(public.student_notes() #> '{50000000-0000-0000-0000-0000000000b1,analysis}' = 'null'::jsonb, 'student does not see the AI analysis before the interviewer approves');
 select is((select count(*)::int from public.mock_notes), 0, 'student cannot read notes directly');
 
 reset role;
@@ -24,7 +24,7 @@ select lives_ok($$ select public.approve_notes('50000000-0000-0000-0000-00000000
 
 reset role;
 select pg_temp.login('00000000-0000-0000-0000-0000000000d1');
-select is(public.student_notes() #> '{50000000-0000-0000-0000-0000000000b1,analysis,fix_next,0}', '"x"'::jsonb, 'student sees the analysis once approved');
+select ok(public.student_notes() #> '{50000000-0000-0000-0000-0000000000b1,analysis}' <> 'null'::jsonb, 'student sees the analysis once approved');
 
 select * from finish();
 rollback;

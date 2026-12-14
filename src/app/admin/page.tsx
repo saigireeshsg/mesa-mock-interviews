@@ -6,15 +6,17 @@ import { fmtDay, fmtTime } from "@/lib/time";
 import { JobHeader, Queue, Delta } from "@/components/job";
 import { checkKeys } from "@/lib/health";
 import { ago, type Today } from "./data";
+import { ClaudeCta } from "@/components/claude-cta";
+import { claudeConnected } from "@/lib/mcp/oauth";
 
 export const metadata = { title: "Today · Mock Interview Prep" };
 
 const STATUS: Record<string, string> = { invited: "Link sent, form not filled", profile_complete: "Profile filled, needs your approval", pending_approval: "Needs your approval" };
 
 export default async function TodayPage() {
-  const { supabase } = await requireAdmin();
+  const { supabase, user } = await requireAdmin();
   after(() => syncAllDue().catch(() => {}));
-  const [{ data }, keys] = await Promise.all([supabase.rpc("admin_today"), checkKeys()]);
+  const [{ data }, keys, connected] = await Promise.all([supabase.rpc("admin_today"), checkKeys(), claudeConnected(user.id).catch(() => true)]);
   const t = data as Today;
   const w = t.week, lw = t.last_week;
   const open = t.feedback_overdue.length + t.awaiting.filter((a) => a.status !== "invited").length + t.no_slots.length;
@@ -33,6 +35,8 @@ export default async function TodayPage() {
         <Delta label="Feedback in 24h" v={w.ontime_rate} prev={lw.ontime_rate} suffix="%" />
         <Delta label="Rated useful" v={w.useful_rate} prev={lw.useful_rate} suffix="%" />
       </div>
+
+      <ClaudeCta connected={connected} />
 
       {setup.length > 0 && <div className="alert warn">{setup.map((x) => <div key={x}>{x}</div>)}</div>}
 
