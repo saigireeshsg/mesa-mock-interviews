@@ -31,6 +31,7 @@ export async function gemini<T = string>(input: Part[], schema?: object): Promis
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((j as { error?: { message?: string } }).error?.message ?? `Gemini error ${res.status}`);
   const text = textOf(j as Record<string, unknown>);
+  if (!text.trim()) throw new Error(`Gemini returned no text: ${JSON.stringify(j).slice(0, 800)}`);
   return (schema ? JSON.parse(text) : text) as T;
 }
 
