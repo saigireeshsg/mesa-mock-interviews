@@ -11,7 +11,9 @@ const STATUS: Record<string, string> = { invited: "Link sent, form not filled", 
 
 export default async function TodayPage() {
   const { supabase } = await requireAdmin();
-  const [{ data }, keys] = await Promise.all([supabase.rpc("admin_today"), checkKeys()]);
+  const [{ data }, keys, { data: cal }] = await Promise.all([
+    supabase.rpc("admin_today"), checkKeys(), supabase.rpc("my_calendar_connection").maybeSingle<{ google_email: string }>(),
+  ]);
   const t = data as Today;
   const w = t.week, lw = t.last_week;
   const open = t.feedback_overdue.length + t.awaiting.filter((a) => a.status !== "invited").length + t.no_slots.length;
@@ -31,6 +33,12 @@ export default async function TodayPage() {
         <Delta label="Rated useful" v={w.useful_rate} prev={lw.useful_rate} suffix="%" />
       </div>
 
+      {!cal && (
+        <section className="empty-hero" style={{ marginBottom: 16 }}>
+          <div><b>Connect the placement calendar.</b> <span className="muted">Every mock is created on it with a Meet link, and the student and interviewer get the invite by email. Without it, bookings have no Meet link and the note-taker cannot join.</span></div>
+          <a className="btn" href="/api/google/connect">Connect Google Calendar</a>
+        </section>
+      )}
       {setup.length > 0 && <div className="alert warn">{setup.map((x) => <div key={x}>{x}</div>)}</div>}
 
       <div className="grid2">

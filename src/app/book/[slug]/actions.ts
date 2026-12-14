@@ -13,8 +13,8 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 type Booked = { id: string; interviewer_id: string; student_id: string; scheduled_at: string; duration_min: number; format: string; student_focus?: string | null };
 
 /**
- * Puts the mock on a Google Calendar with a Meet link and invites both people.
- * Uses the interviewer's calendar when connected, else the booking admin's. Returns true if a Meet link was made.
+ * Puts the mock on the placement team's Google Calendar with a Meet link and emails the invite to both people.
+ * Returns true if a Meet link was made.
  */
 async function attachMeet(s: Booked, adminId?: string) {
   if (!googleConfigured()) return false;
@@ -23,10 +23,13 @@ async function attachMeet(s: Booked, adminId?: string) {
     svc.from("interviewers").select("full_name, email, user_id, is_demo").eq("id", s.interviewer_id).single(),
     svc.from("students").select("full_name, email, is_demo").eq("id", s.student_id).single(),
   ]);
-  const owners = [iv?.user_id, adminId].filter(Boolean) as string[];
-  if (!owners.length || !iv || !st) return false;
-  const { data: conns } = await svc.from("calendar_connections").select("user_id").in("user_id", owners);
-  const owner = owners.find((o) => conns?.some((c) => c.user_id === o));
+  if (!iv || !st) return false;
+  // For now every mock lives on the placement team's calendar; interviewers and students get it as an emailed invite.
+  // The booking admin's own calendar wins, else any connected admin's.
+  const { data: admins } = await svc.from("profiles").select("id").eq("role", "admin");
+  const ids = (admins ?? []).map((a) => a.id as string);
+  const { data: conns } = ids.length ? await svc.from("calendar_connections").select("user_id").in("user_id", ids) : { data: [] };
+  const owner = (adminId && conns?.some((c) => c.user_id === adminId) ? adminId : conns?.[0]?.user_id) as string | undefined;
   if (!owner) return false;
   try {
     const end = new Date(Date.parse(s.scheduled_at) + s.duration_min * 60e3).toISOString();
