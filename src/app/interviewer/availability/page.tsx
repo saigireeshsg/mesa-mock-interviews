@@ -1,4 +1,5 @@
 import { requireInterviewer } from "@/lib/auth";
+import { JobHeader } from "@/components/job";
 import { saveAvailability } from "../actions";
 import { HoursEditor } from "./hours-editor";
 import { MonthAvailability, type MSlot } from "./month";
@@ -23,13 +24,15 @@ export default async function Availability({ searchParams }: { searchParams: Pro
   const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const from2 = new Date(from.getTime() + 31 * 86400e3);
 
-  const [{ data: me }, { data: a }, { data: b }] = await Promise.all([
+  const [{ data: me }, { data: a }, { data: b }, { data: dem }] = await Promise.all([
     supabase.from("interviewers")
       .select("weekly_hours, weekly_availability, session_length_min, min_notice_hours, max_sessions_per_month, away_from, away_until")
       .eq("user_id", user.id).single(),
     supabase.rpc("interviewer_week", { p_from: ymd(from), p_days: 31 }),
     supabase.rpc("interviewer_week", { p_from: ymd(from2), p_days: 31 }),
+    supabase.rpc("interviewer_demand"),
   ]);
+  const dm = (dem ?? { open_14d: 0, booked_14d: 0, waiting: 0 }) as { open_14d: number; booked_14d: number; waiting: number };
   type Wk = { slots: Row[]; blocked_days: string[] };
   const wa = (a ?? { slots: [], blocked_days: [] }) as Wk, wb = (b ?? { slots: [], blocked_days: [] }) as Wk;
   const nowMs = Date.now();
@@ -51,10 +54,10 @@ export default async function Availability({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <div className="head">
-        <div><div className="crumb">Availability</div><h1>When can students book you?</h1></div>
+      <JobHeader crumb="Hours" job="Keep enough open times for the students who need you" done={Math.min(dm.open_14d, Math.max(dm.waiting, 1))} total={Math.max(dm.waiting, 1)}
+        unit={`open times for ${dm.waiting} student${dm.waiting === 1 ? "" : "s"} waiting at your level, next 14 days`}>
         <a className="btn secondary sm" href="?hours=1#hours">Edit weekly hours</a>
-      </div>
+      </JobHeader>
       {sp.ok && <div className="alert ok">{sp.ok}</div>}
       {sp.error && <div className="alert err">{sp.error}</div>}
       <p className="muted" style={{ marginTop: -6 }}>Pick a date to see its times. Switch a time off if it doesn&apos;t work, or take the whole day off.</p>

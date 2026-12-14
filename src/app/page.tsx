@@ -25,9 +25,9 @@ const NOTES: Record<string, string> = {
 };
 
 const ROLES = [
-  { key: "placement", title: "Placement unit", desc: "Onboard interviewers and track every mock.", I: Icon.users, live: true },
-  { key: "interviewer", title: "Interviewer", desc: "Set your hours, share your booking link, see your mocks.", I: Icon.clock, live: true },
-  { key: "student", title: "Student", desc: "Book mocks, read feedback, see if you are ready.", I: Icon.grad, live: true },
+  { key: "student", title: "Student", desc: "Book the right interviewer, then see what to fix.", I: Icon.grad, live: true },
+  { key: "interviewer", title: "Interviewer", desc: "Prep in a minute, dictate feedback in three.", I: Icon.clock, live: true },
+  { key: "placement", title: "Placement team", desc: "Keep every mock on track, from booking to feedback.", I: Icon.users, live: true },
 ] as const;
 
 export default async function Landing({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -44,12 +44,14 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
         <div className="brand-top"><MesaMark size={30} /><span>Mesa School of Business</span></div>
         <div className="copy">
           <h1>Mock Interviews</h1>
-          <p>Practice interviews for Mesa students, with feedback after every round.</p>
-          <ul>
-            <li>Schedule mock interviews</li>
-            <li>Interviewers share written feedback</li>
-            <li>Track every student&apos;s progress</li>
-          </ul>
+          <p>Every mock, start to finish, in one place.</p>
+          <ol className="life">
+            <li><b>Book</b><span>Students pick an interviewer who hires for their target role.</span></li>
+            <li><b>Prep</b><span>The interviewer sees the resume, the ask, and past fixes.</span></li>
+            <li><b>Live</b><span>Google Meet. A note-taker joins on its own.</span></li>
+            <li><b>Feedback</b><span>Dictated, drafted by AI, sent within a day.</span></li>
+            <li><b>Better</b><span>Students see what improved and what to fix next.</span></li>
+          </ol>
         </div>
         <div className="foot">© {new Date().getFullYear()} Mesa School of Business</div>
       </section>
@@ -74,6 +76,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
               <div className="form-foot">
                 <Link href={`/forgot?role=${picked.key}`}>Forgot password?</Link>
                 {picked.key === "interviewer" && <span className="muted">First time? Use the link in your invite.</span>}
+                {picked.key === "placement" && <span className="muted">Access is set up by Mesa&apos;s admin.</span>}
                 {picked.key === "student" && <Link href="/forgot?role=student&first=1">First time? Set your password</Link>}
               </div>
             </>
@@ -98,6 +101,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
                   ),
                 )}
               </div>
+              <p className="hint" style={{ marginTop: 18 }}>Not on the list yet? Ask the Mesa placement team to add your email. There is no public sign-up.</p>
             </>
           )}
         </div>

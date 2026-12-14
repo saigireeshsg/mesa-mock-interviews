@@ -24,7 +24,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           </summary>
           <div className="menu">
             <span className="muted" style={{ fontSize: 12, padding: "2px 10px" }}>Role: {role === "admin" ? "Placement admin" : role}</span>
-            <Link href="/admin/settings">Profile &amp; calendar</Link>
+            <Link href="/admin/settings">Calendar &amp; settings</Link>
             <form action={signOut}><button type="submit" style={{ width: "100%" }}>Sign out</button></form>
           </div>
         </details>

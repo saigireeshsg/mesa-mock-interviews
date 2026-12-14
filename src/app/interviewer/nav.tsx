@@ -5,9 +5,9 @@ import { usePathname } from "next/navigation";
 import { Icon } from "@/components/icons";
 
 const LINKS = [
-  ["/interviewer", "Home", Icon.home],
+  ["/interviewer", "Today", Icon.home],
   ["/interviewer/mocks", "Mocks", Icon.clock],
-  ["/interviewer/availability", "Availability", Icon.calendar],
+  ["/interviewer/availability", "Hours", Icon.calendar],
   ["/interviewer/profile", "Profile", Icon.users],
 ] as const;
 

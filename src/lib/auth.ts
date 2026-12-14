@@ -32,7 +32,7 @@ export async function requireStudent() {
 /** Gate for every admin page and action. The database enforces the same rule again through RLS. */
 export async function requireAdmin() {
   const s = await getSessionUser();
-  if (!s.user) redirect("/login");
-  if (s.role !== "admin") redirect("/login?error=not_admin");
+  if (!s.user) redirect("/?role=placement");
+  if (s.role !== "admin") redirect("/?role=placement&error=not_admin");
   return s as typeof s & { user: NonNullable<typeof s.user> };
 }

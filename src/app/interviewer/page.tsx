@@ -6,9 +6,14 @@ import { CALENDAR_MSG } from "@/lib/calendar-messages";
 import { env } from "@/lib/env";
 import { fmtDay, fmtTime } from "@/lib/time";
 import { disconnectCalendar } from "./actions";
+import { JobHeader, Queue } from "@/components/job";
+import { FORMATS, label } from "@/lib/taxonomy";
 
 export const metadata = { title: "Home · Mesa Mock Interviews" };
 
+type Row = { id: string; scheduled_at: string; duration_min: number; format: string; status: string; meeting_url: string | null;
+  student_focus: string | null; has_feedback: boolean; student: { full_name: string; cohort: string } };
+type Demand = { open_14d: number; booked_14d: number; waiting: number };
 type Dash = {
   month_done: number; total_done: number; month_booked: number; open_slots: number;
   upcoming: { id: string; scheduled_at: string; duration_min: number; format: string; meeting_url: string | null; student: string }[];
@@ -17,11 +22,21 @@ type Dash = {
 export default async function InterviewerHome({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; welcome?: string }> }) {
   const sp = await searchParams;
   const { supabase, user } = await requireInterviewer();
-  const [{ data: dash }, { data: me }, { data: conn }] = await Promise.all([
+  const [{ data: dash }, { data: me }, { data: conn }, { data: rowsData }, { data: dem }, { data: notes }] = await Promise.all([
     supabase.rpc("interviewer_dashboard"),
     supabase.from("interviewers").select("full_name, booking_slug, status, max_sessions_per_month, weekly_hours, weekly_availability").eq("user_id", user.id).single(),
     supabase.rpc("my_calendar_connection").maybeSingle<{ google_email: string }>(),
+    supabase.rpc("interviewer_sessions"),
+    supabase.rpc("interviewer_demand"),
+    supabase.from("mock_notes").select("session_id").eq("status", "ready").is("approved_at", null),
   ]);
+  const rows = (rowsData ?? []) as Row[];
+  const now = Date.now();
+  const due = rows.filter((r) => !r.has_feedback && Date.parse(r.scheduled_at) < now && ["scheduled", "completed"].includes(r.status));
+  const soon = rows.filter((r) => r.status === "scheduled" && Date.parse(r.scheduled_at) >= now).reverse().slice(0, 5);
+  const toApprove = rows.filter((r) => r.has_feedback && (notes ?? []).some((n) => n.session_id === r.id));
+  const dm = (dem ?? { open_14d: 0, booked_14d: 0, waiting: 0 }) as Demand;
+  const hrs = (iso: string, mins: number) => Math.max(0, Math.floor((now - Date.parse(iso) - mins * 60e3) / 3600e3));
   const d = (dash ?? { month_done: 0, total_done: 0, month_booked: 0, open_slots: 0, upcoming: [] }) as Dash;
   const first = me?.full_name?.split(" ")[0] ?? "there";
   const link = `${env.siteUrl()}/book/${me?.booking_slug}`;
@@ -31,7 +46,9 @@ export default async function InterviewerHome({ searchParams }: { searchParams: 
 
   return (
     <>
-      <div className="head"><div><div className="crumb">Home</div><h1>Hi {first}</h1></div></div>
+      <JobHeader crumb={`Hi ${first}`}
+        job={due.length ? `${due.length} student${due.length === 1 ? " is" : "s are"} waiting on your feedback` : soon[0] ? "You're all caught up. Prep for your next mock" : "You're all caught up"}
+        action={due[0] ? { href: `/interviewer/mocks/${due[0].id}`, label: "Write feedback" } : soon[0] ? { href: `/interviewer/mocks/${soon[0].id}`, label: "Open prep" } : undefined} />
       {sp.welcome && <div className="alert ok">You&apos;re in. {conn ? "Your calendar is synced." : "One more step below and students can book you."}</div>}
       {sp.ok && <div className="alert ok">{CALENDAR_MSG[sp.ok] ?? sp.ok}</div>}
       {sp.error && <div className="alert err">{CALENDAR_MSG[sp.error] ?? sp.error}</div>}
@@ -52,20 +69,30 @@ export default async function InterviewerHome({ searchParams }: { searchParams: 
         </section>
       )}
 
-      {d.upcoming[0] && (
-        <section className="next-up">
-          <div><div className="crumb">Next mock</div>
-            <div className="nu-when">{fmtDay(d.upcoming[0].scheduled_at)}, {fmtTime(d.upcoming[0].scheduled_at)}</div>
-            <div className="muted">{d.upcoming[0].student} · {d.upcoming[0].format.replace(/_/g, " ")} · {d.upcoming[0].duration_min} min</div></div>
-          {d.upcoming[0].meeting_url ? <a className="btn" href={d.upcoming[0].meeting_url} target="_blank" rel="noreferrer">Join Meet</a> : <span className="hint">Meet link pending</span>}
+      <div className="grid2">
+        <div>
+          <Queue title="Feedback due" hint="Students see it as soon as you send it" empty="No feedback owed."
+            items={due.map((r) => ({ key: r.id, href: `/interviewer/mocks/${r.id}`, tone: hrs(r.scheduled_at, r.duration_min) > 24 ? ("warn" as const) : undefined,
+              main: r.student.full_name, sub: `${label(FORMATS, r.format)} · ${fmtDay(r.scheduled_at)}`, tail: `${hrs(r.scheduled_at, r.duration_min)}h ago` }))} />
+          {toApprove.length > 0 && <Queue title="AI notes to check" hint="They go to the student after 24h anyway" empty=""
+            items={toApprove.map((r) => ({ key: r.id, href: `/interviewer/mocks/${r.id}`, main: r.student.full_name, sub: "Read and send the call notes" }))} />}
+          <Queue title="Coming up" empty="Nothing booked. Students book from your open times."
+            items={soon.map((r) => ({ key: r.id, href: `/interviewer/mocks/${r.id}`, tone: r.meeting_url ? ("ok" as const) : undefined,
+              main: `${r.student.full_name} · ${fmtDay(r.scheduled_at)}, ${fmtTime(r.scheduled_at)}`, sub: r.student_focus ? `Wants: ${r.student_focus}` : "Has not said what to focus on",
+              tail: "Prep →" }))} />
+        </div>
+        <section className="panel">
+          <h2>Your hours, next 14 days</h2>
+          <div className="tree" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
+            <div className="node"><div className="v">{dm.open_14d}</div><div className="l">Open times</div></div>
+            <div className="node"><div className="v">{dm.booked_14d}</div><div className="l">Booked</div></div>
+            <div className="node"><div className="v">{dm.waiting}</div><div className="l">Students at your level with nothing booked</div></div>
+          </div>
+          <p className="muted" style={{ marginBottom: 12 }}>{dm.open_14d === 0 ? "Students cannot book you right now." : dm.waiting > dm.open_14d ? `More students are waiting than you have times. ${Math.min(3, dm.waiting - dm.open_14d)} more slots would help.` : "You have enough open times."}
+</p>
+          <p className="hint" style={{ marginTop: -6 }}>{d.month_done} done this month, {d.total_done} in total.</p>
+          <Link className={`btn sm${dm.open_14d === 0 ? "" : " secondary"}`} href="/interviewer/availability">Change hours</Link>
         </section>
-      )}
-
-      <div className="kpis">
-        <div className="kpi"><div className="v">{d.month_done}</div><div className="l">Mocks done in {month}</div></div>
-        <div className="kpi"><div className="v">{d.total_done}</div><div className="l">Mocks done in total</div></div>
-        <div className="kpi"><div className="v">{d.month_booked}<span className="of"> / {me?.max_sessions_per_month}</span></div><div className="l">Booked this month / your limit</div></div>
-        <div className="kpi"><div className="v">{d.open_slots}</div><div className="l">Open times, next 4 weeks</div></div>
       </div>
 
       <div className={showSetup ? "" : "grid-2"}>
@@ -100,28 +127,6 @@ export default async function InterviewerHome({ searchParams }: { searchParams: 
         )}
       </div>
 
-      <section className="panel">
-        <h2>Coming up</h2>
-        {d.upcoming.length === 0 ? (
-          <div className="empty">No mocks booked yet. They show up here as soon as someone books your link.</div>
-        ) : (
-          <table>
-            <thead><tr><th>When</th><th>Student</th><th>Format</th><th /></tr></thead>
-            <tbody>
-              {d.upcoming.map((s) => (
-                <tr key={s.id}>
-                  <td>{fmtDay(s.scheduled_at)}, {fmtTime(s.scheduled_at)} <span className="muted">· {s.duration_min} min</span></td>
-                  <td>{s.student}</td>
-                  <td>{s.format.replace(/_/g, " ")}</td>
-                  <td style={{ textAlign: "right" }}>
-                    {s.meeting_url ? <a className="btn sm" href={s.meeting_url} target="_blank" rel="noreferrer">Join Meet</a> : <span className="hint">Meet link pending</span>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
     </>
   );
 }

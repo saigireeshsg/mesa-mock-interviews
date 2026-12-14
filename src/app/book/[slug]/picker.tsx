@@ -7,7 +7,7 @@ import { MonthCal, type DayMark } from "@/components/month-cal";
 export type PickSlot = { id: string; day: string; time: string };
 
 /** Calendly flow: pick a date, pick a time, press Next. */
-export function SlotPicker({ slots, slug, today }: { slots: PickSlot[]; slug: string; today: string }) {
+export function SlotPicker({ slots, base, today }: { slots: PickSlot[]; base: string; today: string }) {
   const router = useRouter();
   const marks = useMemo(() => {
     const m: Record<string, DayMark> = {};
@@ -31,7 +31,7 @@ export function SlotPicker({ slots, slug, today }: { slots: PickSlot[]; slug: st
           {list.map((s) => (
             <div key={s.id} className={`pk-row${time === s.id ? " on" : ""}`}>
               <button type="button" className="pk-time" onClick={() => setTime(s.id)}>{s.time}</button>
-              {time === s.id && <button type="button" className="btn pk-next" onClick={() => router.push(`/book/${slug}?slot=${s.id}`, { scroll: false })}>Next</button>}
+              {time === s.id && <button type="button" className="btn pk-next" onClick={() => router.push(`${base}${base.includes("?") ? "&" : "?"}slot=${s.id}`, { scroll: false })}>Next</button>}
             </div>
           ))}
         </div>

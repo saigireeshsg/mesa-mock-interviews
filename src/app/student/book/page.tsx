@@ -44,7 +44,7 @@ export default async function BookMock({ searchParams }: { searchParams: Promise
 
 function Card({ x, fit = false }: { x: Match; fit?: boolean }) {
   return (
-    <Link href={`/book/${x.booking_slug}`} className="mcard">
+    <Link href={`/student/book/${x.booking_slug}`} className="mcard">
       <div className="mcard-top">
         <Avatar name={x.full_name} src={x.photo_url} size="md" />
         <div style={{ minWidth: 0 }}>

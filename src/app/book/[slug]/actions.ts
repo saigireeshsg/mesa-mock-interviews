@@ -4,10 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin, requireStudent } from "@/lib/auth";
 import { createServiceClient } from "@/lib/supabase/admin";
-import { createMeetEvent, googleConfigured } from "@/lib/google";
+import { createMeetEvent, googleConfigured, moveEvent } from "@/lib/google";
 import { sentence } from "@/lib/profile-payload";
 import { env } from "@/lib/env";
-import { scheduleBot } from "@/lib/recall";
+import { cancelBot, scheduleBot } from "@/lib/recall";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 type Booked = { id: string; interviewer_id: string; student_id: string; scheduled_at: string; duration_min: number; format: string; student_focus?: string | null };
@@ -73,7 +73,7 @@ export async function bookAsStudent(f: FormData) {
   const { data: session, error } = await supabase.rpc("book_session", {
     p_slot: str(f, "slot"), p_student: me?.id, p_format: str(f, "format"),
   });
-  if (error || !session) redirect(`/book/${slug}?${new URLSearchParams({ error: sentence(error?.message ?? "Could not book") })}`);
+  if (error || !session) redirect(`/student/book/${slug}?${new URLSearchParams({ error: sentence(error?.message ?? "Could not book") })}`);
   const booked = session as Booked;
   const focus = str(f, "focus"), questions = str(f, "questions");
   if (focus || questions) {
@@ -83,4 +83,25 @@ export async function bookAsStudent(f: FormData) {
   const meet = await attachMeet(booked);
   revalidatePath("/student", "layout");
   redirect(`/student/mocks?ok=${encodeURIComponent(meet ? "Booked. The invite with the Meet link is in your calendar." : "Booked. The Meet link will follow on your calendar invite.")}`);
+}
+
+/** A student moves a booked mock to another open time with the same interviewer (free if 12+ hours ahead). */
+export async function moveMock(f: FormData) {
+  const { supabase } = await requireStudent();
+  const slug = str(f, "slug"), old = str(f, "session");
+  const { data, error } = await supabase.rpc("reschedule_session", { p_session: old, p_slot: str(f, "slot") });
+  if (error || !data) redirect(`/student/book/${slug}?${new URLSearchParams({ move: old, error: sentence(error?.message ?? "Could not move it") })}`);
+  const s = data as Booked & { calendar_event_id: string | null; calendar_owner: string | null };
+  let note = "Moved. The calendar invite has the new time.";
+  if (s.calendar_event_id && s.calendar_owner && googleConfigured()) {
+    const end = new Date(Date.parse(s.scheduled_at) + s.duration_min * 60e3).toISOString();
+    await moveEvent(s.calendar_owner, s.calendar_event_id, s.scheduled_at, end).catch(() => { note = "Moved. Ask the interviewer to update the calendar invite."; });
+  } else {
+    const meet = await attachMeet(s);
+    note = meet ? "Moved. A new invite with the Meet link is in your calendar." : "Moved.";
+  }
+  await cancelBot(old).catch(() => {});
+  if (s.calendar_event_id) await scheduleBot(s.id).catch(() => {});
+  revalidatePath("/student", "layout");
+  redirect(`/student/mocks?ok=${encodeURIComponent(note)}`);
 }

@@ -4,7 +4,7 @@ import { Avatar } from "@/components/avatar";
 import { fmtDay, fmtTime } from "@/lib/time";
 import { avgOf, fmtName, SKILLS, VERDICT, type Home, type Sess } from "../data";
 import { RateInline } from "../rate";
-import { cancelMock } from "../actions";
+import { cancelMock, savePrep } from "../actions";
 import { NotesView, type Notes } from "@/app/interviewer/mocks/[id]/notes";
 
 export const metadata = { title: "My mocks · Mesa Mock Interviews" };
@@ -24,6 +24,10 @@ export default async function MyMocks({ searchParams }: { searchParams: Promise<
   const now = Date.now();
   const upcoming = h.sessions.filter((s) => s.status === "scheduled" && Date.parse(s.scheduled_at) > now).reverse();
   const past = h.sessions.filter((s) => !upcoming.includes(s));
+  const { data: pd } = upcoming.length
+    ? await supabase.from("sessions").select("id, student_focus, student_questions").in("id", upcoming.map((u) => u.id))
+    : { data: [] };
+  const prep = Object.fromEntries((pd ?? []).map((r) => [r.id, r])) as Record<string, { student_focus: string | null; student_questions: string | null }>;
   const tab = sp.tab === "past" || (!upcoming.length && sp.tab !== "upcoming") ? "past" : "upcoming";
 
   return (
@@ -54,8 +58,19 @@ export default async function MyMocks({ searchParams }: { searchParams: Promise<
                 {s.meeting_url ? <a className="btn" href={s.meeting_url} target="_blank" rel="noreferrer">Join Meet</a> : <span className="hint">Meet link comes with the invite</span>}
               </div>
               {s.interviewer.interview_approach && <p className="nu-prep">How it runs: {s.interviewer.interview_approach}</p>}
+              <form action={savePrep} className="prep-edit">
+                <input type="hidden" name="session" value={s.id} />
+                <label><span>What should {s.interviewer.full_name.split(" ")[0]} push you on?</span>
+                  <input name="focus" maxLength={500} defaultValue={prep[s.id]?.student_focus ?? ""} placeholder="e.g. structuring a product case, my 'why PM' story" />
+                </label>
+                <label><span>Questions for them <span className="hint">(optional)</span></span>
+                  <textarea name="questions" rows={2} maxLength={1500} defaultValue={prep[s.id]?.student_questions ?? ""} />
+                </label>
+                <button className="btn sm secondary">{prep[s.id]?.student_focus ? "Update" : "Send to interviewer"}</button>
+              </form>
               <details className="cancel">
                 <summary>Can&apos;t make it?</summary>
+                {!late && <p style={{ margin: "8px 0" }}><Link className="btn sm" href={`/student/book/${s.interviewer.booking_slug}?move=${s.id}`}>Move to another time</Link> <span className="hint">Free, keeps your mock.</span></p>}
                 <form action={cancelMock} className="rate-row">
                   <input type="hidden" name="session" value={s.id} />
                   <input name="reason" placeholder="Reason (the interviewer sees this)" required />

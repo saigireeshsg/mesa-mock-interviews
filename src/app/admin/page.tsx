@@ -1,55 +1,56 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
-import { FORMATS, label } from "@/lib/taxonomy";
+import { fmtDay, fmtTime } from "@/lib/time";
+import { JobHeader, Queue, Delta } from "@/components/job";
+import { geminiConfigured } from "@/lib/gemini";
+import { recallConfigured } from "@/lib/recall";
+import { ago, type Today } from "./data";
 
-const fmt = (d: string) => new Date(d).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+export const metadata = { title: "Today · Mesa Mock Interviews" };
 
-export default async function Overview() {
-  const { supabase, name } = await requireAdmin();
-  const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
-  const [ivs, month, pendingFb, upcoming] = await Promise.all([
-    supabase.from("interviewers").select("status, user_id"),
-    supabase.from("sessions").select("status").gte("scheduled_at", monthStart.toISOString()),
-    supabase.from("enrollment_coverage").select("feedback_pending"),
-    supabase.from("sessions").select("id, scheduled_at, format, status, interviewers(full_name), students(full_name)")
-      .eq("status", "scheduled").gte("scheduled_at", new Date().toISOString()).order("scheduled_at").limit(8),
-  ]);
-  const iv = ivs.data ?? [];
-  const sessions = month.data ?? [];
-  const fbPending = (pendingFb.data ?? []).reduce((a, r) => a + (r.feedback_pending ?? 0), 0);
+const STATUS: Record<string, string> = { invited: "Link sent, form not filled", profile_complete: "Profile filled, needs your approval", pending_approval: "Needs your approval" };
 
-  const kpis: [string, number | string, string?][] = [
-    ["Active interviewers", iv.filter((i) => i.status === "active").length, `${iv.filter((i) => i.user_id).length} with login`],
-    ["Awaiting activation", iv.filter((i) => ["invited", "pending_approval", "profile_complete"].includes(i.status)).length],
-    ["Mocks this month", sessions.filter((s) => s.status !== "cancelled").length, `${sessions.filter((s) => s.status === "completed").length} completed`],
-    ["Feedback pending", fbPending],
-  ];
+export default async function TodayPage() {
+  const { supabase } = await requireAdmin();
+  const { data } = await supabase.rpc("admin_today");
+  const t = data as Today;
+  const w = t.week, lw = t.last_week;
+  const open = t.feedback_overdue.length + t.awaiting.filter((a) => a.status !== "invited").length + t.no_slots.length;
+  const setup = [!recallConfigured() && "Recall.ai key (note-taker)", !geminiConfigured() && "Gemini key (notes and dictation)"].filter(Boolean) as string[];
 
   return (
     <>
-      <div className="head">
-        <div><div className="crumb">Overview</div><h1>Good to see you{name ? `, ${name.split(" ")[0]}` : ""}.</h1></div>
-        <Link className="btn" href="/admin/interviewers/new">+ Add interviewer</Link>
-      </div>
+      <JobHeader crumb="Today" job={open ? `${open} thing${open === 1 ? "" : "s"} stand between students and useful mocks` : "Nothing is blocking a mock right now"}
+        action={{ href: "/admin/mocks?tab=upcoming", label: "All mocks" }} />
+
       <div className="kpis">
-        {kpis.map(([l, v, s]) => <div className="kpi" key={l}><div className="v">{v}</div><div className="l">{l}{s ? ` · ${s}` : ""}</div></div>)}
+        <div className="kpi nsm"><div className="v">{w.useful}</div><div className="l">Useful mocks, last 7 days{lw.useful !== w.useful && <span className={w.useful > lw.useful ? "up" : "down"}> {w.useful > lw.useful ? "▲" : "▼"} {Math.abs(w.useful - lw.useful)}</span>}</div><div className="l">Held, feedback in 24h, rated 4+</div></div>
+        <Delta label="Mocks held" v={w.held} prev={lw.held} />
+        <Delta label="Show rate" v={w.show_rate} prev={lw.show_rate} suffix="%" />
+        <Delta label="Feedback in 24h" v={w.ontime_rate} prev={lw.ontime_rate} suffix="%" />
+        <Delta label="Rated useful" v={w.useful_rate} prev={lw.useful_rate} suffix="%" />
       </div>
-      <div className="panel" style={{ padding: 0 }}>
-        <div style={{ padding: "16px 18px 4px" }}><h2>Upcoming mocks</h2></div>
-        <table>
-          <thead><tr><th>When (IST)</th><th>Student</th><th>Interviewer</th><th>Format</th></tr></thead>
-          <tbody>
-            {(upcoming.data ?? []).map((s) => (
-              <tr key={s.id}>
-                <td>{fmt(s.scheduled_at)}</td>
-                <td>{(s.students as unknown as { full_name: string } | null)?.full_name}</td>
-                <td>{(s.interviewers as unknown as { full_name: string } | null)?.full_name}</td>
-                <td>{label(FORMATS, s.format)}</td>
-              </tr>
-            ))}
-            {!upcoming.data?.length && <tr><td colSpan={4} className="empty">No mocks booked yet. Open an interviewer and use their booking page to book one.</td></tr>}
-          </tbody>
-        </table>
+
+      {setup.length > 0 && <div className="alert warn">Add in Vercel to switch on: {setup.join(", ")}.</div>}
+
+      <div className="grid2">
+        <div>
+          <Queue title="Feedback overdue" hint="Over 24h since the mock ended" empty="Every held mock has feedback."
+            items={t.feedback_overdue.map((f) => ({ key: f.id, href: `/admin/mocks/${f.id}`, tone: "warn" as const,
+              main: `${f.interviewer} → ${f.student}`, sub: `${fmtDay(f.scheduled_at)}, ${fmtTime(f.scheduled_at)}`, tail: `${f.hours}h` }))} />
+          <Queue title="Interviewers with no open times" hint="Next 14 days" empty="Every active interviewer has open times."
+            items={t.no_slots.map((i) => ({ key: i.id, href: `/admin/interviewers/${i.id}?tab=availability`, tone: "warn" as const, main: i.full_name, sub: "Students cannot book them", tail: "Add times →" }))} />
+          <Queue title="Interviewers to activate" empty="No one is waiting on you."
+            items={t.awaiting.map((i) => ({ key: i.id, href: `/admin/interviewers/${i.id}`, tone: i.status === "invited" ? undefined : ("warn" as const), main: i.full_name, sub: STATUS[i.status] ?? i.status, tail: ago(i.since) }))} />
+        </div>
+        <div>
+          <Queue title="On today" empty="No mocks today."
+            items={t.today.map((m) => ({ key: m.id, href: `/admin/mocks/${m.id}`, main: `${m.student} with ${m.interviewer}`, sub: fmtTime(m.scheduled_at),
+              tail: m.meeting_url ? "Meet ready" : "No Meet link", tone: m.meeting_url ? ("ok" as const) : ("warn" as const) }))} />
+          <Queue title={`Students with no mock in 30 days${t.idle_count > t.idle.length ? ` (${t.idle_count})` : ""}`} empty="Every student has a recent or booked mock."
+            items={t.idle.map((s) => ({ key: s.id, href: `/admin/students?q=${encodeURIComponent(s.full_name)}`, main: s.full_name, sub: s.cohort, tail: s.last_at ? `Last mock ${ago(s.last_at)}` : "No mock yet" }))} />
+          {t.idle_count > t.idle.length && <p className="hint" style={{ marginTop: -8 }}><Link href="/admin/students?filter=idle">See all {t.idle_count}</Link></p>}
+        </div>
       </div>
     </>
   );

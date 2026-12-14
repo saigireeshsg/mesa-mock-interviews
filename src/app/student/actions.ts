@@ -26,3 +26,13 @@ export async function cancelMock(f: FormData) {
   revalidatePath("/student", "layout");
   redirect(`/student/mocks?${error ? `error=${encodeURIComponent(sentence(error.message))}` : "ok=Cancelled. The slot is open for someone else now."}`);
 }
+
+/** What the student wants from a booked mock. The interviewer sees it on their prep page. */
+export async function savePrep(f: FormData) {
+  const { supabase } = await requireStudent();
+  const { error } = await supabase.rpc("set_session_prep", {
+    p_session: String(f.get("session")), p_focus: String(f.get("focus") ?? "").trim(), p_questions: String(f.get("questions") ?? "").trim(),
+  });
+  revalidatePath("/student", "layout");
+  redirect(`/student/mocks?${error ? `error=${encodeURIComponent(sentence(error.message))}` : "ok=Sent. Your interviewer sees it on their prep page."}`);
+}

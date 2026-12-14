@@ -154,3 +154,14 @@ export async function notifyEvent(userId: string, eventId: string, line: string)
   });
   if (!res.ok) throw new Error((await res.json()).error?.message ?? "Could not update the calendar event");
 }
+
+/** Moves an event to a new time and re-sends the invite, so both people get the update by email. */
+export async function moveEvent(userId: string, eventId: string, start: string, end: string) {
+  const at = await accessTokenFor(userId);
+  const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}?sendUpdates=all`, {
+    method: "PATCH",
+    headers: { authorization: `Bearer ${at}`, "content-type": "application/json" },
+    body: JSON.stringify({ start: { dateTime: start, timeZone: "Asia/Kolkata" }, end: { dateTime: end, timeZone: "Asia/Kolkata" } }),
+  });
+  if (!res.ok) throw new Error((await res.json()).error?.message ?? "Could not move the calendar event");
+}

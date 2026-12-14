@@ -4,6 +4,7 @@ import { Avatar } from "@/components/avatar";
 import { fmtDay, fmtTime } from "@/lib/time";
 import { avgOf, fmtName, SKILLS, VERDICT, type Home } from "./data";
 import { RateInline } from "./rate";
+import { JobHeader } from "@/components/job";
 
 export const metadata = { title: "Home · Mesa Mock Interviews" };
 
@@ -27,15 +28,19 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
   const left = h.cohort ? Math.max(0, h.cohort.quota - h.cohort.used) : 0;
   const window = h.cohort?.window_start ? new Date(h.cohort.window_start).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : null;
 
+  const { data: nf } = next ? await supabase.from("sessions").select("student_focus").eq("id", next.id).maybeSingle() : { data: null };
+  // One next step, in the order that makes the next mock most useful.
+  const step: [string, { href: string; label: string } | undefined] =
+    toRate ? [`Rate your mock with ${toRate.interviewer.full_name.split(" ")[0]} (10 seconds)`, undefined]
+    : next && !nf?.student_focus ? [`Tell ${next.interviewer.full_name.split(" ")[0]} what to push you on`, { href: "/student/mocks", label: "Add your focus" }]
+    : next ? [fixes.length ? `Work on ${fixes.length} fix${fixes.length === 1 ? "" : "es"} before ${fmtDay(next.scheduled_at)}` : `You're set for ${fmtDay(next.scheduled_at)}`, { href: "/student/mocks", label: "See your mock" }]
+    : left > 0 ? [verdict === "ready" ? "You're rated Ready. Book a harder round" : "Book your next mock", { href: "/student/book", label: "Find a time" }]
+    : ["You've used every mock this term", undefined];
+
   return (
     <>
-      <div className="head">
-        <div>
-          <div className="crumb">{h.cohort?.name ?? "Student"}{target ? ` · Aiming for ${target}` : ""}</div>
-          <h1>Hi {first}</h1>
-        </div>
-        <Link className="btn" href="/student/book">Book a mock</Link>
-      </div>
+      <JobHeader crumb={`Hi ${first}${h.cohort ? ` · ${h.cohort.name}` : ""}${target ? ` · aiming for ${target}` : ""}`} job={step[0]} action={step[1]}
+        {...(h.cohort ? { done: h.cohort.used, total: h.cohort.quota, unit: `mocks used this term${window ? ` · placements open ${window}` : ""}` } : {})} />
       {sp.ok && <div className="alert ok">{sp.ok}</div>}
       {sp.error && <div className="alert err">{sp.error}</div>}
 
@@ -105,14 +110,6 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
         </section>
       </div>
 
-      {h.cohort && (
-        <div className="kpis">
-          <div className="kpi"><div className="v">{h.cohort.used}<span className="of"> / {h.cohort.quota}</span></div><div className="l">Mocks used this term</div></div>
-          <div className="kpi"><div className="v">{h.sessions.filter((s) => s.status === "completed").length}</div><div className="l">Mocks done</div></div>
-          <div className="kpi"><div className="v">{upcoming.length}</div><div className="l">Coming up</div></div>
-          <div className="kpi"><div className="v" style={{ fontSize: 20 }}>{window ?? "—"}</div><div className="l">Placements open</div></div>
-        </div>
-      )}
       <p className="hint">Scores are 1 to 4. Feedback is written by your interviewer after each mock. <Link href="/student/mocks">See every mock</Link></p>
     </>
   );
