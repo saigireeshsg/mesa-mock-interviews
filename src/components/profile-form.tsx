@@ -303,7 +303,7 @@ export function ProfileForm(p: Props) {
           <label>Mocks per month<input name="max_sessions_per_month" type="number" inputMode="numeric" min={0} max={30} defaultValue={d.max_sessions_per_month ?? 4} /></label>
           <label>Session length<select name="session_length_min" defaultValue={String(d.session_length_min ?? 45)}>{[30, 45, 60].map((m) => <option key={m} value={m}>{m} minutes</option>)}</select></label>
           <label>Minimum notice<select name="min_notice_hours" defaultValue={String(d.min_notice_hours ?? 24)}>
-            {[[12, "12 hours"], [24, "1 day"], [48, "2 days"], [72, "3 days"], [168, "1 week"]].map(([h, l]) => <option key={h} value={h}>{l}</option>)}</select></label>
+            {[[0, "None (on demand)"], [12, "12 hours"], [24, "1 day"], [48, "2 days"], [72, "3 days"], [168, "1 week"]].map(([h, l]) => <option key={h} value={h}>{l}</option>)}</select></label>
           <label>Away from<input type="date" name="away_from" defaultValue={d.away_from ?? ""} /></label>
           <label>Away until<input type="date" name="away_until" defaultValue={d.away_until ?? ""} /></label>
           <div className="pf-group"><div className="pf-label">Mode</div>

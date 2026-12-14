@@ -78,7 +78,7 @@ export default async function Availability({ searchParams }: { searchParams: Pro
             </label>
             <label>Minimum notice
               <select name="min_notice_hours" defaultValue={String(me?.min_notice_hours ?? 24)}>
-                {[[4, "4 hours"], [12, "12 hours"], [24, "1 day"], [48, "2 days"], [72, "3 days"], [168, "1 week"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                {[[0, "None (on demand)"], [4, "4 hours"], [12, "12 hours"], [24, "1 day"], [48, "2 days"], [72, "3 days"], [168, "1 week"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
             </label>
             <label>Most mocks a month<input name="max_sessions_per_month" type="number" min={0} max={100} defaultValue={me?.max_sessions_per_month ?? 4} /></label>
