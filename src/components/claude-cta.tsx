@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-const ASKS = ["Who hasn't practised in two weeks?", "Add Neha Kapoor (neha@swiggy.in) as an interviewer", "Which interviewers owe feedback? Draft the nudges"];
+const ASKS = ["How did today go against our targets?", "Add Neha Kapoor (neha@swiggy.in) as an interviewer and email her the link", "Show Aarav's last scorecard"];
 
 /** Call to action for the placement team to run the desk from Claude. Compact once connected. */
 export function ClaudeCta({ connected }: { connected: boolean }) {

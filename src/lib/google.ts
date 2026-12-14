@@ -36,12 +36,15 @@ export function decrypt(blob: string) {
   return Buffer.concat([d.update(body), d.final()]).toString("utf8");
 }
 
-export function authUrl(state: string, signInOnly = false) {
+/** Lets the placement team's Claude send email from the admin's own Gmail. Asked for only when an admin opts in. */
+export const GMAIL_SEND = "https://www.googleapis.com/auth/gmail.send";
+
+export function authUrl(state: string, signInOnly = false, extra: string[] = []) {
   const p = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID!,
     redirect_uri: redirectUri(),
     response_type: "code",
-    scope: (signInOnly ? GOOGLE_SCOPES.slice(0, 2) : GOOGLE_SCOPES).join(" "),
+    scope: [...(signInOnly ? GOOGLE_SCOPES.slice(0, 2) : GOOGLE_SCOPES), ...extra].join(" "),
     access_type: signInOnly ? "online" : "offline",
     prompt: signInOnly ? "select_account" : "consent",
     include_granted_scopes: "true",
@@ -243,4 +246,31 @@ export async function deleteEvent(userId: string, eventId: string) {
     method: "DELETE", headers: { authorization: `Bearer ${at}` },
   });
   if (!res.ok && res.status !== 410) throw new Error((await res.json().catch(() => ({}))).error?.message ?? "Could not delete the calendar event");
+}
+
+/** Can this admin send mail through Gmail from here? */
+export async function canSendMail(userId: string) {
+  const { data } = await createServiceClient().from("calendar_connections").select("scopes, google_email").eq("user_id", userId).maybeSingle();
+  return { ok: Boolean(data?.scopes?.includes(GMAIL_SEND)), from: (data?.google_email ?? null) as string | null };
+}
+
+/** Sends a plain-text email from the admin's Gmail. Returns the Gmail message id. */
+export async function sendMail(userId: string, m: { to: string[]; cc?: string[]; subject: string; body: string }) {
+  const at = await accessTokenFor(userId);
+  const enc = (t: string) => `=?UTF-8?B?${Buffer.from(t).toString("base64")}?=`;
+  const raw = [
+    `To: ${m.to.join(", ")}`, ...(m.cc?.length ? [`Cc: ${m.cc.join(", ")}`] : []),
+    `Subject: ${enc(m.subject)}`, "MIME-Version: 1.0", "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "",
+    Buffer.from(m.body).toString("base64"),
+  ].join("\r\n");
+  const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+    method: "POST", headers: { authorization: `Bearer ${at}`, "content-type": "application/json" },
+    body: JSON.stringify({ raw: Buffer.from(raw).toString("base64url") }),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = j.error?.message ?? `Gmail error ${res.status}`;
+    throw new Error(/has not been used|is disabled/i.test(msg) ? "The Gmail API is turned off in Google Cloud. Enable \"Gmail API\" for this project, then try again." : msg);
+  }
+  return j.id as string;
 }

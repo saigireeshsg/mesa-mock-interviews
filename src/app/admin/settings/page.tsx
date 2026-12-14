@@ -1,5 +1,5 @@
 import { requireAdmin } from "@/lib/auth";
-import { googleConfigured, upcomingEvents } from "@/lib/google";
+import { canSendMail, googleConfigured, upcomingEvents } from "@/lib/google";
 import { disconnectCalendar } from "./actions";
 import { CALENDAR_MSG } from "@/lib/calendar-messages";
 import { ClaudeCta } from "@/components/claude-cta";
@@ -45,6 +45,12 @@ export default async function Settings({ searchParams }: { searchParams: Promise
                 </div>
               ))}
               {!events.length && !eventsError && <div className="muted">Nothing upcoming.</div>}
+              {!(await canSendMail(user.id)).ok && (
+                <div className="alert warn" style={{ marginTop: 14 }}>
+                  Claude can send emails for you (onboarding links, nudges) from this Gmail once you allow it.{" "}
+                  <a className="btn small" href="/api/google/connect?mail=1" style={{ marginLeft: 8 }}>Let Claude send email</a>
+                </div>
+              )}
               <form action={disconnectCalendar} style={{ marginTop: 14 }}><button className="btn danger small">Disconnect</button></form>
             </>
           ) : googleConfigured() ? (

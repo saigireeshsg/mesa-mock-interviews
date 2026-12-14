@@ -1,6 +1,6 @@
 import "server-only";
 import { createServiceClient } from "@/lib/supabase/admin";
-import { googleConfigured, moveEvent, restoreEvent, deleteEvent } from "@/lib/google";
+import { googleConfigured, moveEvent, restoreEvent, deleteEvent, canSendMail, sendMail } from "@/lib/google";
 import { attachMeet, type Booked } from "@/lib/booking";
 import { cancelBot, cancelBotById, scheduleBot } from "@/lib/recall";
 import { FORMATS } from "@/lib/taxonomy";
@@ -110,6 +110,24 @@ export const TOOLS: Tool[] = [
     }),
   },
   {
+    name: "daily_summary", title: "Daily summary vs targets",
+    description: "One day at a glance (default today, India time): mocks booked, held, no-shows, cancelled, scorecards in and the day's average mock score; the last 7 days; and per cohort the target (mocks per student, average score) against actuals, with the students furthest behind. Mock score is 1.0-4.0, the mean of five attributes.",
+    inputSchema: obj({ day: { type: "string", format: "date", description: "YYYY-MM-DD, default today" } }),
+    annotations: read, run: (u, a) => rpc(u, "mcp_summary", str(a, "day") ? { p_day: str(a, "day") } : {}),
+  },
+  {
+    name: "scorecard", title: "Mock scorecard",
+    description: "The full scorecard for one mock, hiring-committee style: overall score out of 4.0 with a band (Strong, Solid, Mixed, Needs work), recommendation, the five attribute ratings (Poor, Mixed, Good, Excellent), strengths, top fixes, change since the previous mock, gap to target, how fast feedback came, and the student's rating.",
+    inputSchema: obj({ mock_id: id("Mock id") }, ["mock_id"]), annotations: read,
+    run: (u, a) => rpc(u, "mcp_scorecard", { p_session: str(a, "mock_id") }),
+  },
+  {
+    name: "student_scores", title: "A student's mocks and scores",
+    description: "Every mock for one student with its score, band and verdict in order, their average, and their cohort's targets.",
+    inputSchema: obj({ student_id: id("Student id (from find)") }, ["student_id"]), annotations: read,
+    run: (u, a) => rpc(u, "mcp_student", { p_student: str(a, "student_id") }),
+  },
+  {
     name: "who_is_practising", title: "Who is practising",
     description: "Every active student sorted into practising (a mock held in the window or one booked), stalled (practised before, nothing now) or not started, with mocks held, feedback received, no-shows, last verdict and the fixes they still owe. Totals on top. Stalled students come first.",
     inputSchema: obj({ days: { type: "integer", minimum: 1, maximum: 90, default: 14, description: "Window for 'practising'" } }),
@@ -197,7 +215,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "add_interviewer", title: "Add an interviewer",
-    description: "Adds an interviewer from a name and email and returns their personal onboarding link (valid 14 days). They fill in photo, LinkedIn, formats and weekly hours themselves; then approve them with set_interviewer_status 'active'. Share the link by email. Undo with undo_change.",
+    description: "Adds an interviewer from a name and email and returns their personal onboarding link (valid 14 days). They fill in photo, LinkedIn, formats and weekly hours themselves; then approve them with set_interviewer_status 'active'. Offer to email it with send_email. Undo with undo_change.",
     inputSchema: obj({
       full_name: { type: "string", minLength: 2 }, email: { type: "string", format: "email" },
       kind: { type: "string", enum: ["expert", "alumni", "founder", "cxo", "coach", "faculty", "staff", "peer", "vendor"], default: "expert" },
@@ -223,6 +241,44 @@ export const TOOLS: Tool[] = [
     run: async (u, a) => {
       const token = await rpc(u, "admin_create_onboarding_link", { p_interviewer: str(a, "interviewer_id") }) as unknown as string;
       return { onboarding_link: `${env.siteUrl()}/onboard/${token}`, valid_days: 14 };
+    },
+  },
+  {
+    name: "set_target", title: "Set mock targets",
+    description: "Sets how many mocks each student should do and the average score to reach, for one cohort or (no cohort_id) the default for all. Undo with undo_change.",
+    inputSchema: obj({ cohort_id: id("Cohort id; leave out for the default"), mocks_per_student: { type: "integer", minimum: 1, maximum: 50 },
+      target_score: { type: "number", minimum: 1, maximum: 4 }, dry_run: dry }),
+    annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (u, a) => {
+      const args: Json = {};
+      if (str(a, "cohort_id")) args.p_cohort = str(a, "cohort_id");
+      if (a.mocks_per_student != null) args.p_mocks_per_student = Number(a.mocks_per_student);
+      if (a.target_score != null) args.p_target_score = Number(a.target_score);
+      return undoHint(await rpc(u, "mcp_set_target", args, a.dry_run === true));
+    },
+  },
+  {
+    name: "send_email", title: "Send an email",
+    description: "Sends a plain-text email from the admin's own Gmail (for example an onboarding link to a new interviewer, or a nudge from draft_nudge). Show the admin the recipient, subject and body and get a yes first: email cannot be undone. Needs the admin to have allowed Gmail sending on Mesa's Settings page; if not, the reply says how, and you can send it with your own email tool instead.",
+    inputSchema: obj({
+      to: { type: "array", items: { type: "string", format: "email" }, minItems: 1, maxItems: 10 },
+      cc: { type: "array", items: { type: "string", format: "email" }, maxItems: 10 },
+      subject: { type: "string", minLength: 1, maxLength: 200 }, body: { type: "string", minLength: 1, maxLength: 20000 },
+    }, ["to", "subject", "body"]),
+    annotations: { destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    run: async (u, a) => {
+      const list = (k: string) => (Array.isArray(a[k]) ? (a[k] as unknown[]).map(String).map((x) => x.trim()).filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)) : []);
+      const to = list("to"), cc = list("cc");
+      if (!to.length) throw new ToolError("Give at least one valid email address in to.");
+      await rpc(u, "admin_today"); // re-checks that the caller is still an admin
+      const can = await canSendMail(u);
+      if (!can.ok) {
+        return { sent: false, reason: `Gmail sending is not allowed yet. Open ${env.siteUrl()}/admin/settings and click "Let Claude send email", or send this with your own email tool.`,
+          draft: { to, cc, subject: str(a, "subject"), body: str(a, "body") } };
+      }
+      const id = await sendMail(u, { to, cc, subject: str(a, "subject"), body: str(a, "body") });
+      await createServiceClient().from("mcp_emails").insert({ sent_by: u, to_addr: [...to, ...cc].join(", "), subject: str(a, "subject"), gmail_id: id });
+      return { sent: true, from: can.from, to, cc, subject: str(a, "subject"), gmail_id: id, note: "Sent. Email cannot be undone." };
     },
   },
   {
