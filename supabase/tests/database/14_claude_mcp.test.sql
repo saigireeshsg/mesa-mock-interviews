@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(17);
 
 -- the connector's door is server-only
 select ok(not has_function_privilege('authenticated', 'public.mcp_rpc(uuid, text, jsonb, boolean)', 'execute'), 'signed-in users cannot call the connector door');
@@ -43,5 +43,12 @@ select is((select status::text from public.availability_slots where id = '600000
 select ok((select bool_or((c->>'undone')::boolean) from jsonb_array_elements(pg_temp.claude('mcp_changes', '{"p_limit": 10}')) c), 'history shows which changes were undone');
 select ok(pg_temp.claude('mcp_add_interviewer', '{"p_full_name": "Neha Kapoor", "p_email": "neha@example.com"}')->'result' ? 'onboarding_token', 'adding an interviewer returns an onboarding link');
 select ok((pg_temp.claude('mcp_practice', '{}')->'totals'->>'students')::int > 0, 'who is practising covers active students');
+insert into public.feedback (session_id, communication, structure, role_knowledge, problem_solving, self_presentation, strengths, top_fixes, verdict)
+values ((select v from k where name = 'mock')::uuid, 3, 4, 3, 3, 4, 'clear', '{"numbers"}', 'almost');
+select is((pg_temp.claude('mcp_scorecard', jsonb_build_object('p_session', (select v from k where name = 'mock')))->'overall'->>'score')::numeric, 3.4, 'scorecard gives the mean of the five attributes out of 4');
+select pg_temp.claude('mcp_set_target', '{"p_mocks_per_student": 8, "p_target_score": 3.5}');
+select is((pg_temp.claude('mcp_summary', '{}')->'cohorts'->0->>'target_mocks_per_student')::int, 8, 'summary measures cohorts against the target');
+select pg_temp.claude('mcp_undo', jsonb_build_object('p_change', pg_temp.last_change()));
+select is((select mocks_per_student from public.mock_targets where cohort_id is null), 6, 'target changes can be undone');
 select * from finish();
 rollback;
