@@ -129,8 +129,9 @@ function Past({ s, notes }: { s: Sess; notes?: Notes }) {
           </div>
         </div>
       )}
+      {(f || notes) && <Link className="btn sm review-link" href={`/student/mocks/${s.id}`}>{notes?.analysis?.makeovers?.length ? "See your answers rewritten and the full call" : "Open the full review"} →</Link>}
       {notes && (
-        <details className="mock-notes" open={!f}>
+        <details className="mock-notes" open={false}>
           <summary>Notes from the call</summary>
           <NotesView n={notes} />
         </details>

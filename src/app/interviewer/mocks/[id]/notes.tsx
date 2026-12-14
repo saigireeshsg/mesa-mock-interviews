@@ -1,10 +1,12 @@
 import { approveNotes } from "../actions";
 
+export type Makeover = { at: string; question: string; said: string; missing: string[]; better: string; pattern: string; fix: number };
+
 export type Notes = {
   status: string; error: string | null; transcript: string | null; ready_at: string | null; approved_at: string | null;
-  summary: { covered: string[]; key_moments: { at: string; note: string }[]; debrief?: { given: boolean; at: string; said: string[] } } | null;
+  summary: { covered: string[]; key_moments: { at: string; note: string; kind?: "strong" | "fix" | "debrief" }[]; debrief?: { given: boolean; at: string; said: string[] } } | null;
   audio?: string | null;
-  analysis: { overall: string; improved: string[]; still_to_fix: string[]; fix_next: string[]; should_have_asked: string[]; strong_moments: string[] } | null;
+  analysis: { overall: string; improved: string[]; still_to_fix: string[]; fix_next: string[]; should_have_asked: string[]; strong_moments: string[]; makeovers?: Makeover[] } | null;
 };
 
 const L = ({ title, items }: { title: string; items?: string[] }) =>

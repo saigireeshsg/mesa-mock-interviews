@@ -946,3 +946,54 @@ td a.rowlink { text-decoration: none; font-weight: 600; }
 @media (max-width: 760px) { .recall-grid { grid-template-columns: 1fr; } }
 audio.rec { width: 100%; margin-top: 10px; }
 .debrief { background: #fffaf0; border-radius: 10px; padding: 8px 12px; }
+
+/* Student mock review */
+.loop { list-style: none; padding: 0; margin: 0 0 18px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.loop li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: #f5f5f7; opacity: .6; position: relative; }
+.loop li.on { background: #eef6ee; opacity: 1; }
+.loop li .n { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #ddd; font-size: 12px; font-weight: 700; }
+.loop li.on .n { background: #2e8b57; color: #fff; }
+.loop li:not(:last-child)::after { content: "→"; position: absolute; right: -9px; top: 12px; color: #999; }
+@media (max-width: 860px) { .loop { grid-template-columns: 1fr 1fr; } .loop li::after { display: none; } }
+.rv-lead { font-size: 17px; line-height: 1.5; margin: 0 0 16px; }
+.rv-top { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; margin-bottom: 16px; }
+@media (max-width: 860px) { .rv-top { grid-template-columns: 1fr; } }
+.skills .score em { font-style: normal; font-size: 12px; margin-left: 6px; font-weight: 700; }
+.skills .score em.up { color: #2e8b57; } .skills .score em.down { color: #c0392b; }
+.said { background: #fffaf0; }
+.tl { position: relative; height: 26px; margin: 8px 6px 12px; }
+.tl-bar { position: absolute; left: 0; right: 0; top: 11px; height: 4px; border-radius: 2px; background: #e6e6ea; }
+.tl-dot { position: absolute; top: 4px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px #ccc; }
+.tl-dot.strong, .tl-list li.strong .tag, .msg.mark.strong .tag { background: #2e8b57; }
+.tl-dot.fix, .tl-list li.fix .tag, .msg.mark.fix .tag { background: #e08a00; }
+.tl-dot.debrief, .tl-list li.debrief .tag, .msg.mark.debrief .tag { background: #6b5bff; }
+.tl-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.tag { display: inline-block; color: #fff; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 8px; margin: 0 4px; }
+.mk-list { display: grid; gap: 14px; margin-bottom: 18px; }
+.mk-q { margin-bottom: 10px; font-size: 16px; }
+.mk-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 760px) { .mk-cols { grid-template-columns: 1fr; } }
+.mk-said, .mk-better { border-radius: 12px; padding: 12px 14px; }
+.mk-said { background: #fff3f0; color: #5a4440; }
+.mk-said p { text-decoration: line-through; text-decoration-color: rgba(192,57,43,.35); }
+.mk-better { background: #eef8f1; border: 1px solid #bfe3cc; }
+.mk-better p { font-weight: 500; }
+.mk-said p, .mk-better p { margin: 6px 0; line-height: 1.5; }
+.mk-miss { display: flex; gap: 6px; flex-wrap: wrap; }
+.mk-pattern { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 6px; }
+.mk-step { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 20px; background: #f1efff; font-size: 13px; }
+.mk-step i { font-style: normal; font-weight: 700; color: #6b5bff; }
+.fixplan { padding-left: 20px; display: grid; gap: 14px; margin: 0 0 10px; }
+.fp-flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; font-size: 13px; }
+.fp-flow > span:not(.chip) { color: #888; }
+.asked-q { margin-top: 12px; }
+.chat { display: grid; gap: 8px; margin-top: 12px; max-height: 640px; overflow: auto; padding-right: 6px; }
+.msg { max-width: 78%; padding: 8px 12px; border-radius: 14px; background: #f3f3f6; scroll-margin-top: 80px; }
+.msg.me { justify-self: end; background: #eef0ff; }
+.msg .t { font-size: 11px; color: #888; }
+.msg p { margin: 2px 0 0; line-height: 1.45; }
+.msg.mark.fix { box-shadow: inset 3px 0 0 #e08a00; }
+.msg.mark.strong { box-shadow: inset 3px 0 0 #2e8b57; }
+.msg.mark.debrief { box-shadow: inset 3px 0 0 #6b5bff; }
+.msg:target { outline: 2px solid #6b5bff; }
+.review-link { margin-top: 12px; }
