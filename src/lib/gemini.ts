@@ -13,6 +13,18 @@ export type Part = { type: "text"; text: string } | { type: "document"; data: st
 /** Pulls the model's text out of the response, whatever envelope the API revision uses. */
 function textOf(j: Record<string, unknown>): string {
   if (typeof j.output_text === "string") return j.output_text;
+  // 2026 revision: the answer sits in steps[] next to thought steps (which only carry a signature).
+  if (Array.isArray(j.steps)) {
+    type Node = { type?: string; text?: string; content?: Node[] | Node; outputs?: Node[] };
+    const grab = (n: Node | undefined): string => {
+      if (!n || /thought/i.test(n.type ?? "")) return "";
+      if (typeof n.text === "string") return n.text;
+      const kids = ([] as Node[]).concat(n.content ?? [], n.outputs ?? []);
+      return kids.map(grab).join("");
+    };
+    const t = (j.steps as Node[]).map(grab).join("");
+    if (t.trim()) return t;
+  }
   const outs = (j.outputs ?? j.output) as { type?: string; text?: string }[] | undefined;
   if (Array.isArray(outs)) return outs.filter((o) => o.type === "text" || typeof o.text === "string").map((o) => o.text ?? "").join("");
   const cand = (j.candidates as { content?: { parts?: { text?: string }[] } }[] | undefined)?.[0];
@@ -31,7 +43,10 @@ export async function gemini<T = string>(input: Part[], schema?: object): Promis
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((j as { error?: { message?: string } }).error?.message ?? `Gemini error ${res.status}`);
   const text = textOf(j as Record<string, unknown>);
-  if (!text.trim()) throw new Error(`Gemini returned no text: ${JSON.stringify(j).slice(0, 800)}`);
+  if (!text.trim()) {
+    const shape = JSON.stringify((j as { steps?: unknown[] }).steps?.map((x) => Object.keys(x as object)) ?? Object.keys(j));
+    throw new Error(`Gemini returned no text (${shape.slice(0, 300)})`);
+  }
   return (schema ? JSON.parse(text) : text) as T;
 }
 
