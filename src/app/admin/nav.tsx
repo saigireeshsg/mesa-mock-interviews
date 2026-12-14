@@ -10,6 +10,7 @@ const LIVE = [
   ["/admin/students", "Students", Icon.grad],
   ["/admin/interviewers", "Interviewers", Icon.users],
   ["/admin/insights", "Insights", Icon.chart],
+  ["/admin/claude", "Claude", Icon.spark],
 ] as const;
 
 export function Nav() {

@@ -224,3 +224,23 @@ export async function reopenMeet(userId: string, eventId: string) {
   if (!res.ok) throw new Error(j.error?.message ?? "Could not update the calendar event");
   return (j.hangoutLink ?? open.uri) as string;
 }
+
+/** Brings an event back (also one that was deleted) at the given time and re-sends it. Used by undo. */
+export async function restoreEvent(userId: string, eventId: string, start: string, end: string) {
+  const at = await accessTokenFor(userId);
+  const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}?sendUpdates=all`, {
+    method: "PATCH",
+    headers: { authorization: `Bearer ${at}`, "content-type": "application/json" },
+    body: JSON.stringify({ status: "confirmed", start: { dateTime: start, timeZone: "Asia/Kolkata" }, end: { dateTime: end, timeZone: "Asia/Kolkata" } }),
+  });
+  if (!res.ok) throw new Error((await res.json()).error?.message ?? "Could not restore the calendar event");
+}
+
+/** Deletes an event and tells the attendees. */
+export async function deleteEvent(userId: string, eventId: string) {
+  const at = await accessTokenFor(userId);
+  const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}?sendUpdates=all`, {
+    method: "DELETE", headers: { authorization: `Bearer ${at}` },
+  });
+  if (!res.ok && res.status !== 410) throw new Error((await res.json().catch(() => ({}))).error?.message ?? "Could not delete the calendar event");
+}
