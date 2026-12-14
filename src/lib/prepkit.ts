@@ -9,6 +9,7 @@ export type PrepKit = {
   carry: string[];
   warmup: string[];
   ask: string;
+  resume?: boolean;
 };
 
 const SCHEMA = {
@@ -56,6 +57,7 @@ ${JSON.stringify(brief)}`;
   let kit: PrepKit;
   try { kit = await gemini<PrepKit>(parts, SCHEMA); }
   catch { kit = await gemini<PrepKit>([parts[0]], SCHEMA); } // retry without the resume if the PDF part is refused
+  kit.resume = parts.length > 1;
   await svc.from("sessions").update({ prep_kit: kit, prep_kit_at: new Date().toISOString() }).eq("id", sessionId);
   return kit;
 }

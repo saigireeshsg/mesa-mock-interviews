@@ -22,6 +22,7 @@ export function Kit({ session, kit, back, who }: { session: string; kit: PrepKit
         <div><div className="crumb">Prep kit · built by AI from {who}&apos;s style, your resume and feedback</div><h2 style={{ margin: "2px 0 0" }}>{kit.angle}</h2></div>
         {form("Rebuild", "btn sm ghost")}
       </div>
+      {kit.resume === false && <div className="alert warn" style={{ marginTop: 12 }}>No resume on file, so the story below is generic. <a href="/student/profile">Upload your resume</a>, then Rebuild for one built on your real experience.</div>}
       <h3>Practise out loud, then flip</h3>
       <div className="flips">
         {kit.questions.map((x, i) => (
