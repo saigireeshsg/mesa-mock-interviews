@@ -5,9 +5,10 @@ import { sendReset } from "./actions";
 
 export const metadata = { title: "Reset password · Mesa Mock Interviews" };
 
-export default async function Forgot({ searchParams }: { searchParams: Promise<{ role?: string; sent?: string }> }) {
+export default async function Forgot({ searchParams }: { searchParams: Promise<{ role?: string; sent?: string; first?: string }> }) {
   const sp = await searchParams;
-  const role = sp.role === "placement" ? "placement" : "interviewer";
+  const role = sp.role === "placement" || sp.role === "student" ? sp.role : "interviewer";
+  const first = !!sp.first;
   return (
     <AuthShell>
       <Link className="back" href={`/?role=${role}`}>← Back to sign in</Link>
@@ -18,18 +19,18 @@ export default async function Forgot({ searchParams }: { searchParams: Promise<{
         </>
       ) : (
         <>
-          <h1 style={{ marginTop: 14 }}>Reset your password</h1>
-          <p className="muted" style={{ margin: 0 }}>We&apos;ll email you a link to set a new one.</p>
-          {role === "interviewer" && (
+          <h1 style={{ marginTop: 14 }}>{first ? "Set your password" : "Reset your password"}</h1>
+          <p className="muted" style={{ margin: 0 }}>{first ? "Enter the email Mesa has on file. We'll send a link to set your password." : "We'll email you a link to set a new one."}</p>
+          {role !== "placement" && (
             <div style={{ marginTop: 20 }}>
-              <GoogleButton label="Skip this, continue with Google" />
+              <GoogleButton label="Skip this, continue with Google" as={role === "student" ? "student" : undefined} />
               <OrLine />
             </div>
           )}
-          <form action={sendReset} style={role === "interviewer" ? { marginTop: 0 } : undefined}>
+          <form action={sendReset} style={role !== "placement" ? { marginTop: 0 } : undefined}>
             <input type="hidden" name="role" value={role} />
             <label>Email<input name="email" type="email" required autoComplete="email" placeholder="you@company.com" /></label>
-            <button className="btn" type="submit" style={{ justifyContent: "center" }}>Email me a reset link</button>
+            <button className="btn" type="submit" style={{ justifyContent: "center" }}>{first ? "Email me the link" : "Email me a reset link"}</button>
           </form>
         </>
       )}

@@ -17,12 +17,12 @@ export async function signIn(formData: FormData) {
   if (error || !data.user) back("invalid");
 
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", data.user!.id).maybeSingle();
-  const want = role === "interviewer" ? "interviewer" : "admin";
+  const want = role === "interviewer" ? "interviewer" : role === "student" ? "student" : "admin";
   if (profile?.role !== want) {
     await supabase.auth.signOut();
-    back(want === "admin" ? "not_admin" : "not_interviewer");
+    back(`not_${want}`);
   }
-  const home = want === "admin" ? "/admin" : "/interviewer";
+  const home = want === "admin" ? "/admin" : `/${want}`;
   redirect(next.startsWith(home) && !next.startsWith("//") ? next : home);
 }
 

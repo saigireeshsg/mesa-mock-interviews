@@ -21,7 +21,7 @@ export async function proxy(request: NextRequest) {
 
   const { data } = await supabase.auth.getClaims();
   const path = request.nextUrl.pathname;
-  const area = path.startsWith("/admin") ? "placement" : path.startsWith("/interviewer") ? "interviewer" : null;
+  const area = path.startsWith("/admin") ? "placement" : path.startsWith("/interviewer") ? "interviewer" : path.startsWith("/student") ? "student" : null;
   if (!data?.claims && area) {
     const url = request.nextUrl.clone();
     url.pathname = "/";

@@ -9,7 +9,7 @@ import { hideBusy } from "@/lib/google";
 import { dayKey, fmtDay, fmtTime, todayIST } from "@/lib/time";
 import { SlotPicker } from "./picker";
 import { FORMATS } from "@/lib/taxonomy";
-import { bookSlot } from "./actions";
+import { bookAsStudent, bookSlot } from "./actions";
 import { OrgList, OrgLogo, type Orgs } from "@/components/org-logo";
 
 type Page = {
@@ -37,6 +37,7 @@ export default async function Book({ params, searchParams }: {
   const p = data as Page;
   const { role } = await getSessionUser();
   const admin = role === "admin";
+  const student = role === "student";
 
   // Hide times that clash with the interviewer's Google Calendar, when it is connected.
   let slots = p.slots;
@@ -55,7 +56,7 @@ export default async function Book({ params, searchParams }: {
 
   return (
     <div className="ob">
-      <header className="ob-top"><MesaMark size={26} /><span>Mesa School of Business</span><span className="muted ob-sub">· Mock Interviews</span></header>
+      <header className="ob-top"><MesaMark size={26} /><span>Mesa School of Business</span><span className="muted ob-sub">· Mock Interviews</span>{student && <Link href="/student/book" className="btn ghost sm" style={{ marginLeft: "auto" }}>← Back to interviewers</Link>}{admin && <Link href="/admin" className="btn ghost sm" style={{ marginLeft: "auto" }}>← Admin</Link>}</header>
       <main className="bk">
         <aside className="panel bk-who">
           <Avatar name={p.full_name} src={p.photo_url} size="lg" />
@@ -103,8 +104,20 @@ export default async function Book({ params, searchParams }: {
                   </label>
                   <button className="btn" style={{ justifyContent: "center", height: 48 }}>Confirm booking</button>
                 </form>
+              ) : student ? (
+                <form action={bookAsStudent} className="bk-form">
+                  <input type="hidden" name="slug" value={slug} />
+                  <input type="hidden" name="slot" value={picked.id} />
+                  <label>What do you want to practise?
+                    <select name="format" required defaultValue={p.formats[0] ?? ""}>
+                      {p.formats.map((f) => <option key={f} value={f}>{fmt(f)}</option>)}
+                    </select>
+                  </label>
+                  <button className="btn" style={{ justifyContent: "center", height: 48 }}>Confirm booking</button>
+                  <p className="hint" style={{ margin: 0 }}>This uses one of your mocks for the term. Cancel at least 12 hours before so it does not count as a late cancel.</p>
+                </form>
               ) : (
-                <p className="muted" style={{ margin: 0 }}>Student booking opens with student sign-in. Until then, send this time to the placement team and they will book it for you.</p>
+                <p className="muted" style={{ margin: 0 }}>Sign in as a student to book this time. <Link href={`/?role=student&next=/book/${slug}`}>Sign in</Link></p>
               )}
             </div>
           ) : (

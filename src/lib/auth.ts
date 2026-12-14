@@ -21,6 +21,14 @@ export async function requireInterviewer() {
   return s as typeof s & { user: NonNullable<typeof s.user> };
 }
 
+/** Gate for the student portal. RPCs check the same thing again in the database. */
+export async function requireStudent() {
+  const s = await getSessionUser();
+  if (!s.user) redirect("/?role=student");
+  if (s.role !== "student") redirect("/?role=student&error=not_student");
+  return s as typeof s & { user: NonNullable<typeof s.user> };
+}
+
 /** Gate for every admin page and action. The database enforces the same rule again through RLS. */
 export async function requireAdmin() {
   const s = await getSessionUser();

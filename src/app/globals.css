@@ -480,3 +480,51 @@ button.cal-slot { cursor: pointer; }
 .bk-confirm2 { max-width: 440px; }
 .bk-form { display: flex; flex-direction: column; gap: 14px; }
 .bk-form select { width: 100%; }
+/* student portal */
+.nu-prep { margin-top: 8px; font-size: 13px; color: rgba(255,255,255,.8); max-width: 640px; }
+.empty-hero { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 22px; border: 1px dashed var(--line-2); border-radius: 14px; margin-bottom: 20px; background: var(--panel); }
+.rate-card { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
+.rate { display: flex; flex-direction: column; gap: 6px; }
+.rate-row { display: flex; align-items: center; gap: 10px; font-size: 13px; } .rate-row > span:first-child { width: 72px; color: var(--muted); }
+.rate-row input { height: 32px; min-width: 220px; }
+.stars button { border: 0; background: none; font-size: 22px; line-height: 1; color: var(--line-2); cursor: pointer; padding: 0 2px; }
+.stars button.on { color: #f5a524; } .stars button:hover { color: #f5a524; }
+.ready-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+.badge.big { font-size: 13px; padding: 6px 12px; height: auto; }
+.badge.not_ready { background: #fef2f2; color: #b42318; } .badge.almost { background: #fffbeb; color: #92400e; } .badge.ready { background: #ecfdf3; color: #067647; }
+.trail { display: flex; align-items: center; gap: 6px; margin-bottom: 16px; }
+.trail .dot { width: 12px; height: 12px; border-radius: 50%; } .dot.not_ready { background: #f04438; } .dot.almost { background: #f79009; } .dot.ready { background: #12b76a; }
+.trail .hint { margin-left: 8px; }
+.skills { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.skills li { display: grid; grid-template-columns: 120px 1fr 80px; align-items: center; gap: 12px; font-size: 13px; }
+.skills .bar { height: 8px; border-radius: 99px; background: var(--chip); overflow: hidden; } .skills .bar i { display: block; height: 100%; background: var(--ink); border-radius: 99px; }
+.skills .score { font-weight: 600; text-align: right; } .skills small { color: var(--muted); font-weight: 400; }
+.skills em { font-style: normal; font-size: 11px; margin-left: 6px; padding: 1px 5px; border-radius: 6px; } .skills em.up { background: #ecfdf3; color: #067647; } .skills em.down { background: #fef2f2; color: #b42318; }
+.fixes { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 12px; }
+.fixes li span { display: block; font-weight: 500; } .fixes li small { color: var(--muted); font-size: 12px; }
+.fchips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.fchip { height: 32px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--panel); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; }
+.fchip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.sec-h { font-size: 15px; margin: 24px 0 12px; }
+.mcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.mcard { display: flex; flex-direction: column; gap: 10px; padding: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; color: var(--ink); text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+.mcard:hover { border-color: var(--ink); box-shadow: 0 4px 14px rgba(0,0,0,.05); }
+.mcard-top { display: flex; gap: 12px; align-items: center; } .mcard-name { font-weight: 600; } .mcard-role { font-size: 13px; }
+.mcard-head { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.mcard-tags { display: flex; flex-wrap: wrap; gap: 6px; } .mcard-tags .chip { margin: 0; }
+.mcard-foot { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; }
+.mcard-foot .go { font-weight: 600; }
+
+/* Student: my mocks */
+.tabs .count { font-size: 11px; color: var(--muted); margin-left: 4px; }
+.panel.mock { display: grid; gap: 12px; }
+.mock-top { display: flex; gap: 14px; align-items: center; }
+.mock-who { flex: 1; min-width: 0; }
+.mock .fb { display: grid; grid-template-columns: minmax(220px, 1fr) 1.3fr; gap: 24px; border-top: 1px solid var(--line); padding-top: 12px; }
+.skills.mini li { padding: 3px 0; }
+.skills.mini .avg { border-top: 1px solid var(--line); font-weight: 600; margin-top: 4px; padding-top: 6px; }
+.cancel summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.cancel form { margin: 8px 0; }
+.cancel form input { flex: 1; }
+.rate-card.inline { display: flex; gap: 16px; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 12px; flex-wrap: wrap; }
+@media (max-width: 760px) { .mock .fb { grid-template-columns: 1fr; } .mock-top { flex-wrap: wrap; } }

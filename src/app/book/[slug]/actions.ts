@@ -1,14 +1,48 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdmin, requireStudent } from "@/lib/auth";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { createMeetEvent, googleConfigured } from "@/lib/google";
 import { sentence } from "@/lib/profile-payload";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+type Booked = { id: string; interviewer_id: string; student_id: string; scheduled_at: string; duration_min: number; format: string };
 
-/** Placement team books a student into an open time. Students book themselves once their sign-in is live. */
+/**
+ * Puts the mock on a Google Calendar with a Meet link and invites both people.
+ * Uses the interviewer's calendar when connected, else the booking admin's. Returns true if a Meet link was made.
+ */
+async function attachMeet(s: Booked, adminId?: string) {
+  if (!googleConfigured()) return false;
+  const svc = createServiceClient();
+  const [{ data: iv }, { data: st }] = await Promise.all([
+    svc.from("interviewers").select("full_name, email, user_id, is_demo").eq("id", s.interviewer_id).single(),
+    svc.from("students").select("full_name, email, is_demo").eq("id", s.student_id).single(),
+  ]);
+  const owners = [iv?.user_id, adminId].filter(Boolean) as string[];
+  if (!owners.length || !iv || !st) return false;
+  const { data: conns } = await svc.from("calendar_connections").select("user_id").in("user_id", owners);
+  const owner = owners.find((o) => conns?.some((c) => c.user_id === o));
+  if (!owner) return false;
+  try {
+    const end = new Date(Date.parse(s.scheduled_at) + s.duration_min * 60e3).toISOString();
+    const ev = await createMeetEvent(owner, {
+      summary: `Mesa mock interview: ${st.full_name} with ${iv.full_name}`,
+      description: `Format: ${s.format.replace(/_/g, " ")}\nBooked through Mesa Mock Interviews.`,
+      start: s.scheduled_at, end,
+      // Demo people never get calendar invites: their addresses are made up.
+      attendees: [iv.is_demo ? null : iv.email, st.is_demo ? null : st.email].filter(Boolean) as string[],
+    });
+    await svc.from("sessions").update({ meeting_url: ev.meetUrl, calendar_event_id: ev.eventId }).eq("id", s.id);
+    return Boolean(ev.meetUrl);
+  } catch {
+    return false; // booking stands; Meet can be added later
+  }
+}
+
+/** Placement team books a student into an open time. */
 export async function bookSlot(f: FormData) {
   const { supabase, user } = await requireAdmin();
   const slug = str(f, "slug");
@@ -17,32 +51,20 @@ export async function bookSlot(f: FormData) {
     p_slot: str(f, "slot"), p_student: str(f, "student"), p_format: str(f, "format"),
   });
   if (error || !session) back({ error: sentence(error?.message ?? "Could not book") });
-
-  const s = session as { id: string; interviewer_id: string; student_id: string; scheduled_at: string; duration_min: number; format: string };
-  let meet = false;
-  if (googleConfigured()) {
-    // Event goes on the interviewer's calendar when connected, otherwise on the admin's, so a Meet link always exists if anyone is connected.
-    const svc = createServiceClient();
-    const [{ data: iv }, { data: st }] = await Promise.all([
-      svc.from("interviewers").select("full_name, email, user_id, is_demo").eq("id", s.interviewer_id).single(),
-      svc.from("students").select("full_name, email, is_demo").eq("id", s.student_id).single(),
-    ]);
-    const owners = [iv?.user_id, user.id].filter(Boolean) as string[];
-    const { data: conns } = await svc.from("calendar_connections").select("user_id").in("user_id", owners);
-    const owner = owners.find((o) => conns?.some((c) => c.user_id === o));
-    if (owner && iv && st) {
-      try {
-        const end = new Date(Date.parse(s.scheduled_at) + s.duration_min * 60e3).toISOString();
-        const ev = await createMeetEvent(owner, {
-          summary: `Mesa mock interview: ${st.full_name} with ${iv.full_name}`,
-          description: `Format: ${s.format.replace(/_/g, " ")}\nBooked through Mesa Mock Interviews.`,
-          start: s.scheduled_at, end, // Demo people never get calendar invites: their addresses are made up.
-          attendees: [iv.is_demo ? null : iv.email, st.is_demo ? null : st.email].filter(Boolean) as string[],
-        });
-        await svc.from("sessions").update({ meeting_url: ev.meetUrl, calendar_event_id: ev.eventId }).eq("id", s.id);
-        meet = Boolean(ev.meetUrl);
-      } catch { /* booking stands; Meet can be added later */ }
-    }
-  }
+  const meet = await attachMeet(session as Booked, user.id);
   back({ booked: meet ? "meet" : "1" });
+}
+
+/** A student books themselves. Quota, clashes and the interviewer's monthly cap are checked in the database. */
+export async function bookAsStudent(f: FormData) {
+  const { supabase, user } = await requireStudent();
+  const slug = str(f, "slug");
+  const { data: me } = await supabase.from("students").select("id").eq("user_id", user.id).single();
+  const { data: session, error } = await supabase.rpc("book_session", {
+    p_slot: str(f, "slot"), p_student: me?.id, p_format: str(f, "format"),
+  });
+  if (error || !session) redirect(`/book/${slug}?${new URLSearchParams({ error: sentence(error?.message ?? "Could not book") })}`);
+  const meet = await attachMeet(session as Booked);
+  revalidatePath("/student", "layout");
+  redirect(`/student/mocks?ok=${encodeURIComponent(meet ? "Booked. The invite with the Meet link is in your calendar." : "Booked. The Meet link will follow on your calendar invite.")}`);
 }

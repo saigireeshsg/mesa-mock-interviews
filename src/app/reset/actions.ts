@@ -12,5 +12,5 @@ export async function setNewPassword(formData: FormData) {
   if (!user) redirect("/?role=interviewer&error=link");
   const { error } = await supabase.auth.updateUser({ password: pw });
   if (error) redirect(`/reset?error=${encodeURIComponent("Could not save that password. Try a different one.")}`);
-  redirect(role === "admin" ? "/admin" : "/interviewer");
+  redirect(role === "admin" ? "/admin" : role === "student" ? "/student" : "/interviewer");
 }

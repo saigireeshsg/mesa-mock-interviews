@@ -1,7 +1,7 @@
 /** "Continue with Google": signs in and connects Google Calendar with one consent. */
-export function GoogleButton({ label = "Continue with Google" }: { label?: string }) {
+export function GoogleButton({ label = "Continue with Google", as }: { label?: string; as?: "student" }) {
   return (
-    <a className="btn secondary gbtn" href="/api/google/login">
+    <a className="btn secondary gbtn" href={as ? `/api/google/login?as=${as}` : "/api/google/login"}>
       <GoogleIcon />
       {label}
     </a>

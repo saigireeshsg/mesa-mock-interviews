@@ -34,14 +34,14 @@ export function decrypt(blob: string) {
   return Buffer.concat([d.update(body), d.final()]).toString("utf8");
 }
 
-export function authUrl(state: string) {
+export function authUrl(state: string, signInOnly = false) {
   const p = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID!,
     redirect_uri: redirectUri(),
     response_type: "code",
-    scope: GOOGLE_SCOPES.join(" "),
-    access_type: "offline",
-    prompt: "consent",
+    scope: (signInOnly ? GOOGLE_SCOPES.slice(0, 2) : GOOGLE_SCOPES).join(" "),
+    access_type: signInOnly ? "online" : "offline",
+    prompt: signInOnly ? "select_account" : "consent",
     include_granted_scopes: "true",
     state,
   });
