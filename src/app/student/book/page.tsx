@@ -9,7 +9,9 @@ export const metadata = { title: "Book a mock · Mesa Mock Interviews" };
 export default async function BookMock({ searchParams }: { searchParams: Promise<{ f?: string }> }) {
   const sp = await searchParams;
   const { supabase } = await requireStudent();
-  const [{ data: m }, { data: h }] = await Promise.all([supabase.rpc("student_match"), supabase.rpc("student_home")]);
+  const [{ data: m }, { data: h }, { data: cal }] = await Promise.all([
+    supabase.rpc("student_match"), supabase.rpc("student_home"), supabase.rpc("my_calendar_connection").maybeSingle<{ google_email: string }>(),
+  ]);
   const all = ((m ?? []) as Match[]).filter((x) => x.open_count > 0 || x.fit > 0);
   const home = h as Home;
   const target = home.career?.target_roles?.[0] ?? "your target role";
@@ -25,6 +27,12 @@ export default async function BookMock({ searchParams }: { searchParams: Promise
         <div><div className="crumb">Book a mock</div><h1>Who do you want to practise with?</h1></div>
         {home.cohort && <span className={`badge ${left > 0 ? "" : "not_ready"}`}>{left > 0 ? `${left} mock${left === 1 ? "" : "s"} left this term` : "No mocks left this term"}</span>}
       </div>
+      {!cal && (
+        <section className="empty-hero">
+          <div><b>Connect your Google Calendar first.</b> <span className="muted">Your booking creates the Google Meet and sends the invite to your interviewer.</span></div>
+          <a className="btn" href="/api/google/connect">Connect</a>
+        </section>
+      )}
       <div className="fchips">
         <Link href="/student/book" className={`fchip${!sp.f ? " on" : ""}`}>All formats</Link>
         {formats.map((f) => <Link key={f} href={`/student/book?f=${f}`} className={`fchip${sp.f === f ? " on" : ""}`}>{fmtName(f)}</Link>)}

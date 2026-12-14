@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
       const supabase = await createClient();
       const { data: s, error: vErr } = await supabase.auth.verifyOtp({ type: "magiclink", token_hash: link.properties.hashed_token });
       if (vErr || !s.user) return fail("google_exchange");
-      if (iv && t.refresh_token && hasCalendar(t.scope)) {
+      if ((iv || stu) && t.refresh_token && hasCalendar(t.scope)) {
         await svc.from("calendar_connections").upsert({
           user_id: s.user.id, google_email: email, refresh_token_encrypted: encrypt(t.refresh_token),
           scopes: t.scope, connected_at: new Date().toISOString(),
@@ -63,7 +63,7 @@ export async function GET(req: NextRequest) {
   // ---- connect calendar for someone already signed in ----
   const { user, role } = await getSessionUser();
   if (!user) return go("/");
-  const home = role === "interviewer" ? "/interviewer" : "/admin/settings";
+  const home = role === "interviewer" ? "/interviewer" : role === "student" ? "/student/profile" : "/admin/settings";
   if (url.searchParams.get("error")) return go(`${home}?error=google_denied`);
   if (!stateOk) return go(`${home}?error=google_state`);
   try {

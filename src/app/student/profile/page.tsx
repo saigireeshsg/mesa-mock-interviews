@@ -7,15 +7,23 @@ export default async function StudentProfile({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const { supabase, user } = await requireStudent();
   const { data: me } = await supabase.from("students").select("id, full_name, roll_no, email, linkedin_url").eq("user_id", user.id).single();
-  const [{ data: cp }, { data: c }] = await Promise.all([
+  const [{ data: cp }, { data: c }, { data: cal }] = await Promise.all([
     supabase.from("career_profiles").select("*").eq("student_id", me!.id).maybeSingle(),
     supabase.from("consents").select("*").eq("student_id", me!.id).maybeSingle(),
+    supabase.rpc("my_calendar_connection").maybeSingle<{ google_email: string }>(),
   ]);
   return (
     <>
       <div className="head"><div><div className="crumb">{me?.roll_no} · {me?.email}</div><h1>Your profile</h1></div></div>
       {sp.ok && <div className="alert ok">{sp.ok}</div>}
       {sp.error && <div className="alert err">{sp.error}</div>}
+      <section className="panel" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16 }}>
+        <div>
+          <h2 style={{ margin: 0 }}>Google Calendar</h2>
+          <p className="hint" style={{ margin: "4px 0 0" }}>{cal ? `Connected as ${cal.google_email}. Mocks you book land on your calendar with a Meet link, and your interviewer gets the invite.` : "Connect it so every mock you book gets a Google Meet link and lands on your interviewer's calendar."}</p>
+        </div>
+        {cal ? <span className="badge active">Connected</span> : <a className="btn" href="/api/google/connect">Connect</a>}
+      </section>
       <form action={saveProfile} className="gform">
         <section className="panel">
           <h2>What interviewers see</h2>

@@ -13,7 +13,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 type Booked = { id: string; interviewer_id: string; student_id: string; scheduled_at: string; duration_min: number; format: string; student_focus?: string | null };
 
 /**
- * Puts the mock on the placement team's Google Calendar with a Meet link and emails the invite to both people.
+ * Puts the mock on a Google Calendar with a Meet link and emails the invite to the other person.
  * Returns true if a Meet link was made.
  */
 async function attachMeet(s: Booked, adminId?: string) {
@@ -24,12 +24,13 @@ async function attachMeet(s: Booked, adminId?: string) {
     svc.from("students").select("full_name, email, is_demo").eq("id", s.student_id).single(),
   ]);
   if (!iv || !st) return false;
-  // For now every mock lives on the placement team's calendar; interviewers and students get it as an emailed invite.
-  // The booking admin's own calendar wins, else any connected admin's.
+  // The student's own Google Calendar creates the Meet and emails the invite to the interviewer, which blocks their calendar.
+  // Fallbacks, for students who signed in with a password: the interviewer's calendar, then the placement team's.
+  const { data: stUser } = await svc.from("students").select("user_id").eq("id", s.student_id).single();
   const { data: admins } = await svc.from("profiles").select("id").eq("role", "admin");
-  const ids = (admins ?? []).map((a) => a.id as string);
-  const { data: conns } = ids.length ? await svc.from("calendar_connections").select("user_id").in("user_id", ids) : { data: [] };
-  const owner = (adminId && conns?.some((c) => c.user_id === adminId) ? adminId : conns?.[0]?.user_id) as string | undefined;
+  const order = [stUser?.user_id, iv.user_id, adminId, ...(admins ?? []).map((a) => a.id as string)].filter(Boolean) as string[];
+  const { data: conns } = await svc.from("calendar_connections").select("user_id").in("user_id", order);
+  const owner = order.find((o) => conns?.some((c) => c.user_id === o));
   if (!owner) return false;
   try {
     const end = new Date(Date.parse(s.scheduled_at) + s.duration_min * 60e3).toISOString();
@@ -40,7 +41,7 @@ async function attachMeet(s: Booked, adminId?: string) {
         s.student_focus ? `${st.full_name.split(" ")[0]} wants to work on: ${s.student_focus}` : null,
         `Prep for the interviewer (resume, profile, questions, past feedback): ${env.siteUrl()}/interviewer/mocks/${s.id}`,
         `Student's view: ${env.siteUrl()}/student/mocks`,
-        `Mesa Notetaker joins to transcribe, so you both get notes after the call. Admit it when it asks to join.`,
+        `Mesa Notetaker joins to transcribe, so you both get notes after the call. Whoever hosts the Meet (usually the student) should admit it when it asks to join.`,
       ].filter(Boolean).join("\n\n"),
       start: s.scheduled_at, end,
       // Demo people never get calendar invites: their addresses are made up.
