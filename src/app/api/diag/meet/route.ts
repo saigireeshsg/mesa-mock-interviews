@@ -18,6 +18,11 @@ export async function GET(req: Request) {
   const { data: s } = await svc.from("sessions").select("calendar_owner, calendar_event_id, meeting_url").eq("id", id).maybeSingle();
   if (!s?.calendar_owner) return NextResponse.json({ error: "no calendar owner" }, { status: 404 });
   try {
+    if (u.searchParams.get("coach") === "1") {
+      const { data: row } = await svc.from("sessions").select("student_id").eq("id", id).single();
+      const c = await (await import("@/lib/coach")).buildCoach(row!.student_id);
+      return NextResponse.json({ coach: c ? { headline: c.headline, mistakes: c.mistakes.length } : null });
+    }
     if (u.searchParams.get("kit") === "1") {
       const { data: row } = await svc.from("sessions").select("student_id").eq("id", id).single();
       const t = Date.now();

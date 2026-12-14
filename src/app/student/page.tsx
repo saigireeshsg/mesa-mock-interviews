@@ -10,12 +10,19 @@ import { Flame, Sparkle, Squiggle, Star, LoopArrow } from "@/components/doodles"
 import { studentGame } from "@/lib/game";
 import { prepKits } from "@/lib/prepkit";
 import { Kit } from "./kit";
+import { after } from "next/server";
+import { Trend } from "@/components/trend";
+import { OrgLogo } from "@/components/org-logo";
+import { buildCoach, type Coach } from "@/lib/coach";
+import { geminiConfigured } from "@/lib/gemini";
+import { daysTo, likelyRounds, type Target } from "@/lib/target";
+import { orgsFor } from "./ivcard";
 
 export const metadata = { title: "Home · Mock Interview Prep" };
 
 export default async function StudentHome({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const sp = await searchParams;
-  const { supabase } = await requireStudent();
+  const { supabase, user } = await requireStudent();
   const { data } = await supabase.rpc("student_home");
   const h = data as Home;
   const first = h.student.full_name.split(" ")[0];
@@ -44,6 +51,18 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
 
   const g = studentGame(h.sessions);
   const kits = next ? await prepKits([next.id]) : {};
+  const { data: me } = await supabase.from("students").select("id").eq("user_id", user.id).maybeSingle();
+  const [{ data: tg }, { data: cc }] = await Promise.all([
+    supabase.from("student_targets").select("*").neq("stage", "closed").order("interview_on", { ascending: true, nullsFirst: false }),
+    supabase.from("student_coach").select("data, feedback_count").maybeSingle(),
+  ]);
+  const targets = (tg ?? []) as Target[];
+  const orgs = await orgsFor(supabase, [], targets.map((t) => t.company));
+  const coach = (cc?.data ?? null) as Coach | null;
+  if (me && done.length && cc?.feedback_count !== done.length && geminiConfigured()) after(() => buildCoach(me.id).catch(() => null));
+  const trend = done.map((s, i) => ({ label: `#${i + 1}`, value: avgOf(s.feedback!), verdict: s.feedback!.verdict, round: fmtName(s.format).split(" ")[0] }));
+  const roundAvg = (r: string) => { const m = done.filter((s) => s.format === r); return m.length ? m.reduce((a, s) => a + avgOf(s.feedback!), 0) / m.length : null; };
+  const SK = Object.fromEntries(SKILLS) as Record<string, string>;
   const soon = next ? Date.parse(next.scheduled_at) - now < 15 * 60e3 : false;
 
   return (
@@ -94,6 +113,27 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
 
       {next && <Kit session={next.id} kit={kits[next.id] ?? null} back="/student" who={next.interviewer.full_name.split(" ")[0]} />}
 
+      <section className="panel">
+        <div className="ready-top"><div><h2 style={{ margin: 0 }}>Your internships</h2><div className="hint">What you&apos;re interviewing for, and your weakest round for each</div></div><Link href="/student/targets" className="btn sm ghost">{targets.length ? "Manage" : "Add one"}</Link></div>
+        {targets.length ? (
+          <div className="tstrip">
+            {targets.slice(0, 4).map((t) => {
+              const rounds = t.rounds.length ? t.rounds : likelyRounds(t.role);
+              const weak = rounds.map((r) => [r, roundAvg(r)] as const).sort((a, b) => (a[1] ?? 0) - (b[1] ?? 0))[0];
+              const d = daysTo(t.interview_on);
+              return (
+                <Link key={t.id} href="/student/book?tab=targeted" className="tcard">
+                  <div className="tcard-top"><OrgLogo name={t.company} orgs={orgs} size={32} /><div style={{ minWidth: 0 }}><b>{t.company}</b><div className="hint">{t.role}</div></div>
+                    {d !== null && d >= 0 && <span className={`count-down sm${d <= 3 ? " hot" : ""}`}><b>{d}</b><span>days</span></span>}</div>
+                  <div className="tcard-weak"><span className="crumb">Weakest round</span><b>{fmtName(weak[0])}</b> <span className="hint">{weak[1] === null ? "not practised yet" : `${weak[1].toFixed(1)}/4`}</span></div>
+                  <span className="go">Book a targeted mock →</span>
+                </Link>
+              );
+            })}
+          </div>
+        ) : <div className="empty">Add the internships you applied to. You get mocks with people who worked there or run the same rounds.</div>}
+      </section>
+
       {toRate && (
         <section className="panel rate-card">
           <div><b>How was your mock with {toRate.interviewer.full_name}?</b><div className="hint">{fmtDay(toRate.scheduled_at)} · {fmtName(toRate.format)}. Takes 10 seconds, and only the placement team sees it.</div></div>
@@ -130,15 +170,33 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
         </section>
 
         <section className="panel">
-          <h2>Work on these before your next mock</h2>
-          {fixes.length ? (
+          <h2 style={{ marginBottom: 2 }}>Mistakes you keep making</h2>
+          <div className="hint" style={{ marginBottom: 10 }}>{coach ? `AI read all ${done.length} scorecards. ${coach.headline}` : done.length ? "Your interviewers' top fixes. AI is grouping them into patterns." : "Shows up after your first mock."}</div>
+          {coach?.mistakes.length ? (
+            <ol className="mmap">
+              {coach.mistakes.map((m) => (
+                <li key={m.theme}>
+                  <div className="mmap-top"><b>{m.theme}</b><span className="mmap-n" title={`Flagged in ${m.times} mock${m.times === 1 ? "" : "s"}`}>{Array.from({ length: Math.min(m.times, 5) }, (_, i) => <i key={i} />)}<small>{m.times}×</small></span></div>
+                  <div className="hint">{SK[m.skill] ?? m.skill} · &ldquo;{m.quote}&rdquo;</div>
+                  <details><summary>10-minute drill</summary><p>{m.drill}</p></details>
+                </li>
+              ))}
+            </ol>
+          ) : fixes.length ? (
             <ol className="fixes">
               {fixes.map(([t, s]) => <li key={t}><span>{t}</span><small>{s.interviewer.full_name} · {fmtName(s.format)}</small></li>)}
             </ol>
           ) : <div className="empty">Interviewers&apos; top fixes collect here.</div>}
-          {done.at(-1) && <p className="hint" style={{ marginBottom: 0 }}>Last strength noted: &ldquo;{done.at(-1)!.feedback!.strengths}&rdquo;</p>}
+          {coach?.next_focus && <div className="focus-next"><span className="crumb">Fix this first</span><b>{coach.next_focus}</b></div>}
+          {coach?.strengths.length ? <p className="hint" style={{ marginBottom: 0 }}>Keep doing: {coach.strengths.join(" · ")}</p>
+            : done.at(-1) && <p className="hint" style={{ marginBottom: 0 }}>Last strength noted: &ldquo;{done.at(-1)!.feedback!.strengths}&rdquo;</p>}
         </section>
       </div>
+
+      <section className="panel">
+        <div className="ready-top"><div><h2 style={{ margin: 0 }}>How you&apos;re trending</h2><div className="hint">Average score after each mock. Above 3 is interview-ready.</div></div></div>
+        <Trend points={trend} />
+      </section>
 
       <p className="hint">Scores are 1 to 4. Feedback is written by your interviewer after each mock. <Link href="/student/mocks">See every mock</Link></p>
     </>
