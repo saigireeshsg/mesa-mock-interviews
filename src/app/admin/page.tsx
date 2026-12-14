@@ -5,7 +5,7 @@ import { JobHeader, Queue, Delta } from "@/components/job";
 import { checkKeys } from "@/lib/health";
 import { ago, type Today } from "./data";
 
-export const metadata = { title: "Today · Mesa Mock Interviews" };
+export const metadata = { title: "Today · Mock Interview Prep" };
 
 const STATUS: Record<string, string> = { invited: "Link sent, form not filled", profile_complete: "Profile filled, needs your approval", pending_approval: "Needs your approval" };
 

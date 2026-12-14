@@ -3,7 +3,7 @@ import { AuthShell } from "@/components/auth-shell";
 import { GoogleButton, OrLine } from "@/components/google-button";
 import { sendReset } from "./actions";
 
-export const metadata = { title: "Reset password · Mesa Mock Interviews" };
+export const metadata = { title: "Reset password · Mock Interview Prep" };
 
 export default async function Forgot({ searchParams }: { searchParams: Promise<{ role?: string; sent?: string; first?: string }> }) {
   const sp = await searchParams;

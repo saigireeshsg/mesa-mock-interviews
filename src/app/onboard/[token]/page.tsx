@@ -6,7 +6,7 @@ import { activate, submitOnboarding } from "./actions";
 import { GoogleIcon, OrLine } from "@/components/google-button";
 import { PasswordPair } from "@/components/password-pair";
 
-export const metadata = { title: "Interviewer profile · Mesa Mock Interviews" };
+export const metadata = { title: "Interviewer profile · Mock Interview Prep" };
 
 type P = {
   full_name: string; email: string; phone: string | null; linkedin_url: string | null; photo_url: string | null;
@@ -23,7 +23,7 @@ type P = {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="ob">
-      <header className="ob-top"><MesaMark size={26} /><span>Mesa School of Business</span><span className="muted ob-sub">· Mock Interviews</span></header>
+      <header className="ob-top"><MesaMark size={26} /><span>Mesa School of Business</span><span className="muted ob-sub">· Mock Interview Prep</span></header>
       <main className="ob-main">{children}</main>
     </div>
   );

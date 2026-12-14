@@ -4,7 +4,7 @@ import { Avatar } from "@/components/avatar";
 import { fmtDay, fmtTime } from "@/lib/time";
 import { fmtName, type Home, type Match } from "../data";
 
-export const metadata = { title: "Book a mock · Mesa Mock Interviews" };
+export const metadata = { title: "Book a mock · Mock Interview Prep" };
 
 export default async function BookMock({ searchParams }: { searchParams: Promise<{ f?: string }> }) {
   const sp = await searchParams;

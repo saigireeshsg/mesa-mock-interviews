@@ -8,7 +8,7 @@ import { NotesView, type Notes } from "@/app/interviewer/mocks/[id]/notes";
 import { adminCancel, adminMark, adminResume } from "../actions";
 import { VERDICT } from "../../data";
 
-export const metadata = { title: "Mock · Mesa Mock Interviews" };
+export const metadata = { title: "Mock · Mock Interview Prep" };
 
 const SK = [["communication", "Communication"], ["structure", "Structure"], ["role_knowledge", "Role knowledge"], ["problem_solving", "Problem solving"], ["self_presentation", "Self-presentation"]] as const;
 type Fb = Record<(typeof SK)[number][0], number> & { strengths: string; top_fixes: string[]; verdict: string; submitted_at: string; source: string };

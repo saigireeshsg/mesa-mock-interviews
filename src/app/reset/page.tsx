@@ -4,7 +4,7 @@ import { PasswordPair } from "@/components/password-pair";
 import { getSessionUser } from "@/lib/auth";
 import { setNewPassword } from "./actions";
 
-export const metadata = { title: "New password · Mesa Mock Interviews" };
+export const metadata = { title: "New password · Mock Interview Prep" };
 
 export default async function Reset({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const sp = await searchParams;

@@ -6,7 +6,7 @@ import { Tabs } from "@/components/tabs";
 import { JobHeader, Rail } from "@/components/job";
 import { VERDICT, type AdminMock } from "../data";
 
-export const metadata = { title: "Mocks · Mesa Mock Interviews" };
+export const metadata = { title: "Mocks · Mock Interview Prep" };
 const TABS = ["upcoming", "feedback", "done", "cancelled"] as const;
 const JOB: Record<string, string> = {
   upcoming: "Make sure every booked mock happens",

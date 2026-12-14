@@ -2,7 +2,7 @@ import { requireAdmin } from "@/lib/auth";
 import { JobHeader } from "@/components/job";
 import type { M } from "../data";
 
-export const metadata = { title: "Insights · Mesa Mock Interviews" };
+export const metadata = { title: "Insights · Mock Interview Prep" };
 
 type L2 = {
   open_slots_14d: number; active_students: number; booked_30d: number; late_cancels_30d: number; student_no_shows_30d: number;

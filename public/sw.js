@@ -1,4 +1,4 @@
-// Mesa Mock Interviews service worker.
+// Mock Interview Prep service worker.
 // Pages are always fetched fresh (they hold personal data and change often); only static assets are cached.
 // When offline, navigation falls back to a small offline page.
 const CACHE = "mesa-v1";

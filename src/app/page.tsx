@@ -43,7 +43,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
       <section className="brand-pane">
         <div className="brand-top"><MesaMark size={30} /><span>Mesa School of Business</span></div>
         <div className="copy">
-          <h1>Mock Interviews</h1>
+          <h1>Mock Interview Prep</h1>
           <p>Every mock, start to finish, in one place.</p>
           <ol className="life">
             <li><b>Book</b><span>Students pick an interviewer who hires for their target role.</span></li>

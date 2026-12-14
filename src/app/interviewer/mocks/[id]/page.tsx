@@ -10,7 +10,7 @@ import { NotesView, type Notes } from "./notes";
 import { after } from "next/server";
 import { syncIfDue, recallConfigured } from "@/lib/recall";
 
-export const metadata = { title: "Mock · Mesa Mock Interviews" };
+export const metadata = { title: "Mock · Mock Interview Prep" };
 
 type S = {
   id: string; scheduled_at: string; duration_min: number; format: string; status: string; meeting_url: string | null;

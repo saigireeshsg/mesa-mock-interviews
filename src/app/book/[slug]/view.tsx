@@ -22,7 +22,7 @@ type Page = {
 
 export async function bookingTitle(slug: string) {
   const { data } = await (await createClient()).rpc("public_booking_page", { p_slug: slug });
-  return { title: data ? `Book a mock with ${(data as Page).full_name} · Mesa` : "Mesa Mock Interviews" };
+  return { title: data ? `Book a mock with ${(data as Page).full_name} · Mock Interview Prep` : "Mock Interview Prep" };
 }
 
 export type BookSp = { slot?: string; booked?: string; error?: string; move?: string; done?: string };
@@ -74,7 +74,7 @@ export async function BookingView({ slug, sp, inPortal = false, moving }: { slug
       {inPortal ? (
         <div className="crumb" style={{ marginBottom: 12 }}><Link href={moving ? "/student/mocks" : "/student/book"}>{moving ? "Mocks" : "Book"}</Link> · {p.full_name}</div>
       ) : (
-        <header className="ob-top"><MesaMark size={26} /><span>Mesa School of Business</span><span className="muted ob-sub">· Mock Interviews</span>{admin && <Link href="/admin" className="btn ghost sm" style={{ marginLeft: "auto" }}>← Admin</Link>}</header>
+        <header className="ob-top"><MesaMark size={26} /><span>Mesa School of Business</span><span className="muted ob-sub">· Mock Interview Prep</span>{admin && <Link href="/admin" className="btn ghost sm" style={{ marginLeft: "auto" }}>← Admin</Link>}</header>
       )}
       <main className={`bk${inPortal ? " in" : ""}`}>
         <aside className="panel bk-who">

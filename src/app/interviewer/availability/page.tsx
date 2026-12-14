@@ -5,7 +5,7 @@ import { HoursEditor } from "./hours-editor";
 import { MonthAvailability, type MSlot } from "./month";
 import { fmtTime, dayKey } from "@/lib/time";
 
-export const metadata = { title: "Availability · Mesa Mock Interviews" };
+export const metadata = { title: "Availability · Mock Interview Prep" };
 
 const PARTS: Record<string, [string, string]> = { morning: ["09:00", "12:00"], afternoon: ["12:00", "17:00"], evening: ["17:00", "21:00"] };
 const IST = 330 * 60e3;

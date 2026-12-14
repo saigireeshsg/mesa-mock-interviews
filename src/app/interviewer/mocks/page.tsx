@@ -5,7 +5,7 @@ import { JobHeader } from "@/components/job";
 import { fmtDay, fmtTime } from "@/lib/time";
 import { FORMATS, label } from "@/lib/taxonomy";
 
-export const metadata = { title: "Mocks · Mesa Mock Interviews" };
+export const metadata = { title: "Mocks · Mock Interview Prep" };
 
 type Row = { id: string; scheduled_at: string; duration_min: number; format: string; status: string; meeting_url: string | null;
   student_focus: string | null; has_feedback: boolean; student: { full_name: string; program: string; cohort: string } };

@@ -9,7 +9,7 @@ import { Ring, Badges } from "@/components/game";
 import { Flame, Sparkle, Squiggle, Star, LoopArrow } from "@/components/doodles";
 import { studentGame } from "@/lib/game";
 
-export const metadata = { title: "Home · Mesa Mock Interviews" };
+export const metadata = { title: "Home · Mock Interview Prep" };
 
 export default async function StudentHome({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const sp = await searchParams;

@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Mesa Mock Interviews",
-    short_name: "Mesa Mocks",
+    name: "Mock Interview Prep",
+    short_name: "Interview Prep",
     description: "Book mocks, prep, and give or read feedback.",
     start_url: "/?source=pwa",
     scope: "/",

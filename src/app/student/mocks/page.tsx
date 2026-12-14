@@ -8,7 +8,7 @@ import { cancelMock, savePrep } from "../actions";
 import { JobHeader } from "@/components/job";
 import { NotesView, type Notes } from "@/app/interviewer/mocks/[id]/notes";
 
-export const metadata = { title: "My mocks · Mesa Mock Interviews" };
+export const metadata = { title: "My mocks · Mock Interview Prep" };
 
 const STATUS: Record<Sess["status"], string> = {
   scheduled: "Booked", completed: "Done", cancelled: "Cancelled",

@@ -1,7 +1,7 @@
 import { requireStudent } from "@/lib/auth";
 import { saveProfile, openResume } from "./actions";
 
-export const metadata = { title: "Profile · Mesa Mock Interviews" };
+export const metadata = { title: "Profile · Mock Interview Prep" };
 
 export default async function StudentProfile({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const sp = await searchParams;

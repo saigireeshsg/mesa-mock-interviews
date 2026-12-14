@@ -12,7 +12,7 @@ import { Flame, Sparkle, Squiggle, Dots, LoopArrow } from "@/components/doodles"
 import { interviewerGame } from "@/lib/game";
 import { FORMATS, label } from "@/lib/taxonomy";
 
-export const metadata = { title: "Home · Mesa Mock Interviews" };
+export const metadata = { title: "Home · Mock Interview Prep" };
 
 type Row = { id: string; scheduled_at: string; duration_min: number; format: string; status: string; meeting_url: string | null;
   student_focus: string | null; has_feedback: boolean; student: { full_name: string; cohort: string } };

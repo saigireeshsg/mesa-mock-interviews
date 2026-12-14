@@ -5,7 +5,7 @@ import { OrgList, OrgLogo, type Orgs } from "@/components/org-logo";
 import { FORMATS, LEVELS, label } from "@/lib/taxonomy";
 import { changePassword, updateProfile } from "../actions";
 
-export const metadata = { title: "Profile · Mesa Mock Interviews" };
+export const metadata = { title: "Profile · Mock Interview Prep" };
 
 export default async function Profile({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; edit?: string }> }) {
   const sp = await searchParams;

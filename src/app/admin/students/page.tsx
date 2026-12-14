@@ -3,7 +3,7 @@ import { fmtDay } from "@/lib/time";
 import { JobHeader } from "@/components/job";
 import { ago, VERDICT } from "../data";
 
-export const metadata = { title: "Students · Mesa Mock Interviews" };
+export const metadata = { title: "Students · Mock Interview Prep" };
 
 type St = {
   id: string; full_name: string; roll_no: string; cohort: string; program: string; signed_in: boolean; resume: boolean; roles: string[];
