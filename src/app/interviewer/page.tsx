@@ -1,3 +1,5 @@
+import { syncAllDue } from "@/lib/recall";
+import { after } from "next/server";
 import Link from "next/link";
 import { requireInterviewer } from "@/lib/auth";
 import { CopyField } from "@/components/copy-field";
@@ -25,6 +27,7 @@ type Dash = {
 export default async function InterviewerHome({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; welcome?: string }> }) {
   const sp = await searchParams;
   const { supabase, user } = await requireInterviewer();
+  after(() => syncAllDue().catch(() => {}));
   const [{ data: dash }, { data: me }, { data: conn }, { data: rowsData }, { data: dem }, { data: notes }] = await Promise.all([
     supabase.rpc("interviewer_dashboard"),
     supabase.from("interviewers").select("full_name, booking_slug, status, max_sessions_per_month, weekly_hours, weekly_availability").eq("user_id", user.id).single(),

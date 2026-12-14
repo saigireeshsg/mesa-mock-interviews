@@ -18,6 +18,13 @@ export async function GET(req: Request) {
   const { data: s } = await svc.from("sessions").select("calendar_owner, calendar_event_id, meeting_url").eq("id", id).maybeSingle();
   if (!s?.calendar_owner) return NextResponse.json({ error: "no calendar owner" }, { status: 404 });
   try {
+    if (u.searchParams.get("bot") === "1") {
+      const r = await import("@/lib/recall");
+      const { data: row } = await svc.from("sessions").select("recall_bot_id").eq("id", id).single();
+      const st = row?.recall_bot_id ? await r.botStatus(row.recall_bot_id) : null;
+      const sync = row?.recall_bot_id && u.searchParams.get("sync") === "1" ? await r.syncBot(row.recall_bot_id).catch((e) => `error: ${(e as Error).message}`) : null;
+      return NextResponse.json({ bot: st, sync });
+    }
     if (u.searchParams.get("coach") === "1") {
       const { data: row } = await svc.from("sessions").select("student_id").eq("id", id).single();
       const c = await (await import("@/lib/coach")).buildCoach(row!.student_id);

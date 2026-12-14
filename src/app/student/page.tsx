@@ -1,3 +1,4 @@
+import { syncAllDue } from "@/lib/recall";
 import Link from "next/link";
 import { requireStudent } from "@/lib/auth";
 import { Avatar } from "@/components/avatar";
@@ -23,6 +24,7 @@ export const metadata = { title: "Home · Mock Interview Prep" };
 export default async function StudentHome({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const sp = await searchParams;
   const { supabase, user } = await requireStudent();
+  after(() => syncAllDue().catch(() => {}));
   const { data } = await supabase.rpc("student_home");
   const h = data as Home;
   const first = h.student.full_name.split(" ")[0];

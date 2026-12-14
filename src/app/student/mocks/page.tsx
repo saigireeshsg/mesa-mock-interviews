@@ -1,3 +1,5 @@
+import { syncAllDue } from "@/lib/recall";
+import { after } from "next/server";
 import Link from "next/link";
 import { requireStudent } from "@/lib/auth";
 import { Avatar } from "@/components/avatar";
@@ -18,6 +20,7 @@ const STATUS: Record<Sess["status"], string> = {
 export default async function MyMocks({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; tab?: string }> }) {
   const sp = await searchParams;
   const { supabase } = await requireStudent();
+  after(() => syncAllDue().catch(() => {}));
   const { data } = await supabase.rpc("student_home");
   const h = data as Home;
   const { data: nd } = await supabase.rpc("student_notes");

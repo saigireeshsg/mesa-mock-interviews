@@ -1,3 +1,5 @@
+import { syncAllDue } from "@/lib/recall";
+import { after } from "next/server";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { fmtDay, fmtTime } from "@/lib/time";
@@ -11,6 +13,7 @@ const STATUS: Record<string, string> = { invited: "Link sent, form not filled", 
 
 export default async function TodayPage() {
   const { supabase } = await requireAdmin();
+  after(() => syncAllDue().catch(() => {}));
   const [{ data }, keys] = await Promise.all([supabase.rpc("admin_today"), checkKeys()]);
   const t = data as Today;
   const w = t.week, lw = t.last_week;

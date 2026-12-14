@@ -102,3 +102,23 @@ export async function upgradeToOpenMeet(sessionId: string) {
   await scheduleBot(sessionId).catch(() => {});
   return url;
 }
+
+/** Pulls notes for any ended mock that still has none. Called after page renders for every role, so notes arrive without a webhook. */
+export async function syncAllDue() {
+  if (!recallConfigured()) return;
+  const svc = createServiceClient();
+  const since = new Date(Date.now() - 3 * 86400e3).toISOString();
+  const { data: rows } = await svc.from("sessions").select("id, scheduled_at, duration_min, recall_bot_id, mock_notes(status)")
+    .not("recall_bot_id", "is", null).gte("scheduled_at", since).lte("scheduled_at", new Date().toISOString()).limit(20);
+  const due = (rows ?? []).filter((r) => {
+    const n = (Array.isArray(r.mock_notes) ? r.mock_notes[0] : r.mock_notes) as { status?: string } | null;
+    return Date.parse(r.scheduled_at) + r.duration_min * 60e3 < Date.now() && (!n || n.status === "uploaded");
+  }).slice(0, 3);
+  for (const r of due) await syncBot(r.recall_bot_id!).catch(() => {});
+}
+
+/** Support view of one bot: Recall's status history and what our sync makes of it. */
+export async function botStatus(botId: string) {
+  const bot = (await (await fetch(`${base()}/bot/${botId}/`, { headers: headers() })).json()) as Bot & { join_at?: string; meeting_url?: unknown };
+  return { join_at: bot.join_at, statuses: (bot.status_changes ?? []).map((x) => x.code), has_recording: Boolean(bot.recordings?.length) };
+}
